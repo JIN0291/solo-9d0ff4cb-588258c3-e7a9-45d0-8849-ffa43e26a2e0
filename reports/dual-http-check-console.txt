@@ -1,0 +1,65 @@
+[health] {'ok': True, 'service': 'ecn-udp-trial', 'version': '1.1.0'}
+[page] GET / 200，含 dualPanel / dualProfileSelect / 双流说明
+[static] GET /static/app.js 200（39045 字符，含 renderDual/drawDualChart）
+[static] GET /static/styles.css 200（19969 字符，含双流样式）
+[profile] 选用 dual_three_phase：双流主样例 · 争用→告警停发排空→备份独占→恢复争用
+[profile] 参数：{"alarm_packet_size": 100, "alarm_queue_capacity": 200, "alarm_rate_pps": 700, "alarm_stop_s": 3.5, "backup_packet_size": 1400, "backup_queue_capacity": 200, "backup_rate_pps": 160, "duration_s": 16.0, "egress_mbps": 1.0, "exclusive_hold_s": 2.5, "mode": "dual"}
+[profile] 说明：网管问题的完整脚本：告警短报文(100B)与备份长报文(1400B)在 1Mbps 出口争用；备份全程持续，告警 t=3.5s 中途停发，待告警队列排空且备份独占≥2.5s 后恢复。页面可核对三路阶段、各路实测转发速率、本路队满丢包、最长排…
+[start] 双流试跑已启动 20261204-110544-D01（网页轮询同一 /api/runs/current）
+
+  t= 0.26 contention-1       告警  0.46Mbps/ 447.8pps q=128 丢=    0 等=  173.8ms | 备份  0.46Mbps/  40.0pps q= 60 丢=    0 等=   366.6ms | Δ=   56/1428 max= 1424 段=1 独占= 0.0s
+  t= 1.01 contention-1       告警  0.43Mbps/ 423.6pps q=200 丢=   41 等=  367.5ms | 备份  0.41Mbps/  36.0pps q=117 丢=    0 等=   754.4ms | Δ=   96/1428 max= 1424 段=1 独占= 0.0s
+  t= 1.51 contention-1       告警  0.46Mbps/ 447.7pps q=199 丢=  167 等=  463.0ms | 备份  0.50Mbps/  44.0pps q=178 丢=    0 等=  1118.6ms | Δ= 1348/1428 max= 1424 段=1 独占= 0.0s
+  t= 2.01 contention-1       告警  0.47Mbps/ 463.7pps q=200 丢=  288 等=  463.0ms | 备份  0.46Mbps/  40.0pps q=199 丢=   38 等=  1502.0ms | Δ=  340/1428 max= 1424 段=1 独占= 0.0s
+  t= 2.51 contention-1       告警  0.45Mbps/ 443.7pps q=198 丢=  411 等=  463.0ms | 备份  0.46Mbps/  40.0pps q=200 丢=   98 等=  1863.8ms | Δ=   28/1428 max= 1424 段=1 独占= 0.0s
+  t= 3.01 contention-1       告警  0.47Mbps/ 463.7pps q=200 丢=  534 等=  463.0ms | 备份  0.46Mbps/  40.0pps q=200 丢=  157 等=  2249.9ms | Δ=  648/1428 max= 1424 段=1 独占= 0.0s
+  t= 3.51 alarm-stopped      告警  0.46Mbps/ 447.7pps q=188 丢=  650 等=  463.0ms | 备份  0.46Mbps/  40.0pps q=200 丢=  218 等=  2594.0ms | Δ=  104/1428 max= 1424 段=1 独占= 0.0s
+  t= 4.01 alarm-drained      告警  0.35Mbps/ 339.8pps q=  0 丢=  650 等=  463.0ms | 备份  0.59Mbps/  52.0pps q=200 丢=  273 等=  2952.5ms | Δ=  384/1428 max= 1424 段=1 独占= 0.1s
+  t= 4.51 alarm-drained      告警  0.00Mbps/   0.0pps q=  0 丢=  650 等=  463.0ms | 备份  1.00Mbps/  87.9pps q=200 丢=  310 等=  3185.6ms | Δ=  384/1428 max= 1424 段=1 独占= 0.6s
+  t= 5.01 alarm-drained      告警  0.00Mbps/   0.0pps q=  0 丢=  650 等=  463.0ms | 备份  0.96Mbps/  83.9pps q=200 丢=  347 等=  3413.8ms | Δ=  384/1428 max= 1424 段=1 独占= 1.1s
+  t= 5.51 alarm-drained      告警  0.00Mbps/   0.0pps q=  0 丢=  650 等=  463.0ms | 备份  1.00Mbps/  87.9pps q=200 丢=  384 等=  3488.3ms | Δ=  384/1428 max= 1424 段=1 独占= 1.6s
+  t= 6.01 alarm-drained      告警  0.00Mbps/   0.0pps q=  0 丢=  650 等=  463.0ms | 备份  1.00Mbps/  87.9pps q=200 丢=  421 等=  3488.3ms | Δ=  384/1428 max= 1424 段=1 独占= 2.1s
+  t= 6.51 alarm-resumed      告警  0.07Mbps/  72.0pps q= 26 丢=  650 等=  463.0ms | 备份  0.91Mbps/  80.0pps q=199 丢=  462 等=  3488.3ms | Δ=  552/1428 max= 1424 段=2 独占= 0.0s
+  t= 7.01 alarm-resumed      告警  0.46Mbps/ 447.7pps q=149 丢=  650 等=  463.0ms | 备份  0.46Mbps/  40.0pps q=200 丢=  521 等=  3488.3ms | Δ=   72/1428 max= 1424 段=2 独占= 0.0s
+  t= 7.51 alarm-resumed      告警  0.47Mbps/ 463.6pps q=200 丢=  696 等=  463.0ms | 备份  0.50Mbps/  44.0pps q=200 丢=  569 等=  3488.3ms | Δ=  780/1428 max= 1424 段=2 独占= 0.0s
+  t= 8.01 alarm-resumed      告警  0.46Mbps/ 447.6pps q=197 丢=  818 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢=  630 等=  3488.3ms | Δ=  100/1428 max= 1424 段=2 独占= 0.0s
+  t= 8.51 alarm-resumed      告警  0.48Mbps/ 471.6pps q=199 丢=  941 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢=  689 等=  3488.3ms | Δ=  192/1428 max= 1424 段=2 独占= 0.0s
+  t= 9.01 alarm-resumed      告警  0.45Mbps/ 443.7pps q=200 丢= 1062 等=  495.8ms | 备份  0.50Mbps/  44.0pps q=200 丢=  749 等=  3711.2ms | Δ= 1380/1428 max= 1424 段=2 独占= 0.0s
+  t= 9.52 alarm-resumed      告警  0.47Mbps/ 463.6pps q=199 丢= 1179 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=199 丢=  809 等=  3983.9ms | Δ=   12/1428 max= 1424 段=2 独占= 0.0s
+  t=10.02 alarm-resumed      告警  0.47Mbps/ 463.7pps q=198 丢= 1302 等=  495.8ms | 备份  0.50Mbps/  44.0pps q=200 丢=  869 等=  4238.5ms | Δ=  792/1428 max= 1424 段=2 独占= 0.0s
+  t=10.52 alarm-resumed      告警  0.47Mbps/ 455.7pps q=199 丢= 1426 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢=  929 等=  4506.3ms | Δ=   88/1428 max= 1424 段=2 独占= 0.0s
+  t=11.02 alarm-resumed      告警  0.48Mbps/ 471.7pps q=200 丢= 1545 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢=  988 等=  4773.1ms | Δ=  588/1428 max= 1424 段=2 独占= 0.0s
+  t=11.52 alarm-resumed      告警  0.45Mbps/ 443.7pps q=197 丢= 1666 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢= 1049 等=  4965.6ms | Δ=   36/1428 max= 1424 段=2 独占= 0.0s
+  t=12.02 alarm-resumed      告警  0.48Mbps/ 471.6pps q=199 丢= 1788 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢= 1108 等=  4967.5ms | Δ=  256/1428 max= 1424 段=2 独占= 0.0s
+  t=12.52 alarm-resumed      告警  0.46Mbps/ 447.7pps q=200 丢= 1909 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢= 1168 等=  4967.5ms | Δ=  112/1428 max= 1424 段=2 独占= 0.0s
+  t=13.02 alarm-resumed      告警  0.48Mbps/ 471.6pps q=198 丢= 2029 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=199 丢= 1229 等=  4967.5ms | Δ=   76/1428 max= 1424 段=2 独占= 0.0s
+  t=13.52 alarm-resumed      告警  0.47Mbps/ 455.7pps q=199 丢= 2152 等=  495.8ms | 备份  0.50Mbps/  44.0pps q=200 丢= 1288 等=  4967.5ms | Δ= 1112/1428 max= 1424 段=2 独占= 0.0s
+  t=14.02 alarm-resumed      告警  0.44Mbps/ 427.7pps q=198 丢= 2271 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢= 1349 等=  4967.5ms | Δ= 1128/1428 max= 1424 段=2 独占= 0.0s
+  t=14.52 alarm-resumed      告警  0.48Mbps/ 467.6pps q=199 丢= 2395 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=200 丢= 1409 等=  4967.5ms | Δ=    8/1428 max= 1424 段=2 独占= 0.0s
+  t=15.02 alarm-resumed      告警  0.47Mbps/ 455.6pps q=200 丢= 2516 等=  495.8ms | 备份  0.50Mbps/  44.0pps q=200 丢= 1469 等=  4967.5ms | Δ= 1052/1428 max= 1424 段=2 独占= 0.0s
+  t=15.52 alarm-resumed      告警  0.47Mbps/ 459.7pps q=198 丢= 2637 等=  495.8ms | 备份  0.46Mbps/  40.0pps q=199 丢= 1529 等=  4967.5ms | Δ=   84/1428 max= 1424 段=2 独占= 0.0s
+  t=16.02 tx-stopped         告警  0.47Mbps/ 459.6pps q=143 丢= 2732 等=  495.8ms | 备份  0.50Mbps/  44.0pps q=195 丢= 1575 等=  4967.5ms | Δ=  976/1428 max= 1424 段=2 独占= 0.0s
+  t=16.52 tx-stopped         告警  0.46Mbps/ 451.6pps q=  0 丢= 2732 等=  525.5ms | 备份  0.50Mbps/  44.0pps q=166 丢= 1575 等=  4974.6ms | Δ= 1188/1428 max= 1424 段=2 独占= 0.2s
+  t=17.02 tx-stopped         告警  0.00Mbps/   0.0pps q=  0 丢= 2732 等=  525.5ms | 备份  1.00Mbps/  87.9pps q=122 丢= 1575 等=  4974.6ms | Δ=  548/1428 max= 1424 段=2 独占= 0.7s
+  t=17.52 tx-stopped         告警  0.00Mbps/   0.0pps q=  0 丢= 2732 等=  525.5ms | 备份  0.96Mbps/  83.9pps q= 78 丢= 1575 等=  4974.6ms | Δ=  548/1428 max= 1424 段=2 独占= 1.2s
+  t=18.02 tx-stopped         告警  0.00Mbps/   0.0pps q=  0 丢= 2732 等=  525.5ms | 备份  1.00Mbps/  87.9pps q= 35 丢= 1575 等=  4974.6ms | Δ=  548/1428 max= 1424 段=2 独占= 1.7s
+  t=18.52 tx-stopped         告警  0.00Mbps/   0.0pps q=  0 丢= 2732 等=  525.5ms | 备份  1.00Mbps/  87.9pps q=  0 丢= 1575 等=  4974.6ms | Δ=  548/1428 max= 1424 段=2 独占= 2.2s
+  t=19.02 tx-stopped         告警  0.00Mbps/   0.0pps q=  0 丢= 2732 等=  525.5ms | 备份  0.00Mbps/   0.0pps q=  0 丢= 1575 等=  4974.6ms | Δ=  548/1428 max= 1424 段=2 独占= 2.7s
+
+==============================================================================
+[final] 告警(短100B): 转发 6297 包/均速 0.403Mbps，丢 2732，最长排队 525.55ms ｜ 备份(长1400B): 转发 966 包/均速 0.69Mbps，丢 1575，最长排队 4974.57ms ｜ 争用段 2，最大字节差 1424/1428B，违例 0
+[verdict] 验证通过：争用段字节差始终不超过最大报文线上长度
+  phase t=  0.00 contention-1       双流开始发送：告警短报文 + 备份长报文
+  phase t=  3.50 alarm-stopped      告警在 t=3.5s 中途停发（已发 2433 包），等待告警队列排空
+  phase t=  3.94 alarm-drained      告警队列已排空，进入备份独占观察期
+  phase t=  6.46 alarm-resumed      备份已独占 ≥2.5s，恢复告警短报文发送，两路再次争用
+  phase t= 16.00 tx-stopped         本轮时长结束/被停止：两路停止发送，排空队列
+  segment #1: 0.004–3.936s A 1782p/228096B  B 160p/228480B maxdiff=1424/1428 violated=False
+  segment #2: 6.467–16.525s A 4514p/577792B  B 405p/578340B maxdiff=1424/1428 violated=False
+
+[assert] 两路争用 / 告警停发排空 / 备份独占(2.53s) / 恢复争用 三阶段完整 ✅
+[assert] 最大字节差 1424 ≤ Lmax 1428B，违例 0 ✅
+[assert] 各路转发速率/丢包/最长排队齐备；账目闭合（gap=0）✅
+[history] 合并历史 1 条，含双流 20261204-110544-D01
+
+真实 HTTP 双流页面流程验证全部通过 ✅

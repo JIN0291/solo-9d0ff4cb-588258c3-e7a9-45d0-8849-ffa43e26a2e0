@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UDP ECN 出口试跑台 · 标记可达性与发端降速验证</title>
+  <title>UDP 出口试跑台 · ECN 标记闭环与双流公平争用（告警 vs 备份）</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
@@ -13,8 +13,8 @@
       <svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M3 10h13l-3-3 1.4-1.4L20.8 11l-6.4 5.4L13 15l3-3H3z"/></svg>
     </div>
     <div>
-      <h1>UDP ECN 出口试跑台</h1>
-      <p class="subtitle">本地实发 UDP · 真实 IP ECN 标记（ECT→CE）· 验证标记能否到达接收端并驱动发端降速</p>
+      <h1>UDP ECN 出口试跑台 · 双流公平争用</h1>
+      <p class="subtitle">本地实发 UDP · 单流真实 ECN 标记闭环（ECT→CE）· 双流（告警短报 × 备份长报）字节公平争用与带宽分配实测</p>
     </div>
   </div>
   <div class="status-pill" id="statusPill" data-status="idle">
@@ -25,8 +25,8 @@
 
 <main class="layout">
   <!-- ===================== 左：参数与控制 ===================== -->
-  <section class="card control-card" aria-label="试跑控制">
-    <h2 class="card-title">① 负载与队列参数</h2>
+  <section class="card control-card" aria-label="ECN 单流试跑控制">
+    <h2 class="card-title">① 单流 ECN 闭环样例（标记线 + 满队尾丢 + 回告降速）</h2>
 
     <label class="field">
       <span class="field-label">样例负载（一键填充）</span>
@@ -105,9 +105,224 @@
     </p>
   </section>
 
+  <!-- ===================== 左：② 双流公平争用控制 ===================== -->
+  <section class="card control-card dual-control-card" aria-label="双流公平争用控制">
+    <h2 class="card-title">② 双流公平争用样例 · 告警短报 × 备份长报</h2>
+
+    <label class="field">
+      <span class="field-label">双流样例组（一键填充）</span>
+      <select id="dualProfileSelect" class="input">
+        <option value="">加载样例中…</option>
+      </select>
+      <span class="field-hint" id="dualProfileHint"></span>
+    </label>
+
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">总时长 <em>秒</em></span>
+        <input class="input" type="number" id="d_duration_s" min="1" max="300" step="1" value="{{ dual_defaults.duration_s }}">
+      </label>
+      <label class="field">
+        <span class="field-label">共用出口线速 <em>Mbps</em></span>
+        <input class="input" type="number" id="d_egress_mbps" min="0.05" max="1000" step="0.1" value="{{ dual_defaults.egress_mbps }}">
+      </label>
+      <label class="field">
+        <span class="field-label">告警报文 <em>字节/UDP载荷（短）</em></span>
+        <input class="input" type="number" id="d_alarm_size" min="24" max="9000" step="1" value="{{ dual_defaults.alarm_packet_size }}">
+      </label>
+      <label class="field">
+        <span class="field-label">备份报文 <em>字节/UDP载荷（长）</em></span>
+        <input class="input" type="number" id="d_backup_size" min="24" max="9000" step="1" value="{{ dual_defaults.backup_packet_size }}">
+      </label>
+      <label class="field">
+        <span class="field-label">告警发送速率 <em>pps</em></span>
+        <input class="input" type="number" id="d_alarm_pps" min="1" max="20000" step="1" value="{{ dual_defaults.alarm_rate_pps }}">
+      </label>
+      <label class="field">
+        <span class="field-label">备份发送速率 <em>pps（全程持续）</em></span>
+        <input class="input" type="number" id="d_backup_pps" min="1" max="20000" step="1" value="{{ dual_defaults.backup_rate_pps }}">
+      </label>
+      <label class="field">
+        <span class="field-label">告警队列容量 <em>包（独立）</em></span>
+        <input class="input" type="number" id="d_alarm_qcap" min="1" max="100000" step="1" value="{{ dual_defaults.alarm_queue_capacity }}">
+      </label>
+      <label class="field">
+        <span class="field-label">备份队列容量 <em>包（独立）</em></span>
+        <input class="input" type="number" id="d_backup_qcap" min="1" max="100000" step="1" value="{{ dual_defaults.backup_queue_capacity }}">
+      </label>
+      <label class="field">
+        <span class="field-label">告警停发时刻 <em>秒（等于总时长=全程发）</em></span>
+        <input class="input" type="number" id="d_alarm_stop" min="0" max="299" step="0.5" value="{{ dual_defaults.alarm_stop_s }}">
+      </label>
+      <label class="field">
+        <span class="field-label">备份独占最短时长 <em>秒</em></span>
+        <input class="input" type="number" id="d_exclusive_hold" min="0" max="120" step="0.5" value="{{ dual_defaults.exclusive_hold_s }}">
+      </label>
+    </div>
+
+    <div class="button-row">
+      <button class="btn btn-primary btn-dual-primary" id="btnDualStart" type="button">▶ 启动双流试跑</button>
+      <button class="btn btn-danger" id="btnDualStop" type="button" disabled>■ 停止</button>
+    </div>
+
+    <div class="gate-row">
+      <span class="gate-state" id="dualPhaseState">阶段：<b id="dualPhaseText" class="dual-phase-idle">空闲</b></span>
+      <span class="progress-wrap"><span class="progress-bar dual-progress" id="dualProgressBar"></span></span>
+    </div>
+
+    <p class="note dual-rule-note">
+      <b>调度规则（每次选包前查看队列）：</b>两路各按到达顺序进各自 FIFO；队满只丢本路新包。
+      两路都有待发包的连续区间算一个<b>争用段</b>，段内按“累计线上字节较少的一路优先”选包，
+      保证每实际转发一包后两路从段首累计的线上字节差 <b>≤ 样例最大报文线上长度</b>
+      （线上字节含 20B IPv4 + 8B UDP 头）。只有一路有包时可用满出口；再次争用重新计数。
+      主样例脚本：双流争用 → 告警中途停发、本路队列排空 → 备份独占一段 → 恢复告警、再次争用。
+    </p>
+  </section>
+
   <!-- ===================== 右：指标/曲线/拓扑/历史 ===================== -->
   <section class="dashboard">
-    <div class="stat-grid" aria-label="实时指标">
+    <!-- ============ 双流结果面板（双流运行时显示） ============ -->
+    <div id="dualPanel" class="dual-panel" hidden>
+      <div class="card dual-phase-card">
+        <div class="card-head">
+          <h2 class="card-title">双流阶段时间线（争用 / 告警停发排空 / 备份独占 / 恢复争用）</h2>
+          <span class="dual-phase-badge" id="dualPhaseBadge">空闲</span>
+        </div>
+        <div class="phase-track" id="dualPhaseTrack" aria-label="双流阶段时间轴"></div>
+        <div class="phase-legend">
+          <span><i class="phase-swatch phase-band-contention"></i>争用段（两路都有包）</span>
+          <span><i class="phase-swatch phase-marker-stop-swatch"></i>告警停发</span>
+          <span><i class="phase-swatch phase-marker-resume-swatch"></i>告警恢复</span>
+          <span class="phase-hint-text">空白区间即备份独占出口</span>
+        </div>
+      </div>
+
+      <div class="dual-stat-grid">
+        <article class="stat-card dual-flow-card dual-alarm-card">
+          <div class="stat-label">告警流 · 短报文 <span class="stat-tag">ALARM</span></div>
+          <div class="stat-value"><span id="dAlarmMbps">–</span><small> Mbps</small></div>
+          <div class="stat-sub" id="dAlarmRateSub">实测转发瞬时速率</div>
+          <dl class="dual-metrics">
+            <div><dt>实测转发</dt><dd id="dAlarmFwd">– 包</dd></div>
+            <div><dt>队满丢包（仅本路）</dt><dd class="text-drop" id="dAlarmDrop">–</dd></div>
+            <div><dt>最长排队时间</dt><dd id="dAlarmWait">– ms</dd></div>
+            <div><dt>当前队列 / 容量</dt><dd id="dAlarmQ">– / –</dd></div>
+            <div><dt>接收端实收（真实 UDP）</dt><dd id="dAlarmRecv">–</dd></div>
+          </dl>
+        </article>
+
+        <article class="stat-card dual-flow-card dual-backup-card">
+          <div class="stat-label">备份流 · 长报文 <span class="stat-tag">BACKUP</span></div>
+          <div class="stat-value"><span id="dBackupMbps">–</span><small> Mbps</small></div>
+          <div class="stat-sub" id="dBackupRateSub">实测转发瞬时速率</div>
+          <dl class="dual-metrics">
+            <div><dt>实测转发</dt><dd id="dBackupFwd">– 包</dd></div>
+            <div><dt>队满丢包（仅本路）</dt><dd class="text-drop" id="dBackupDrop">–</dd></div>
+            <div><dt>最长排队时间</dt><dd id="dBackupWait">– ms</dd></div>
+            <div><dt>当前队列 / 容量</dt><dd id="dBackupQ">– / –</dd></div>
+            <div><dt>接收端实收（真实 UDP）</dt><dd id="dBackupRecv">–</dd></div>
+          </dl>
+        </article>
+
+        <article class="stat-card dual-fair-card">
+          <div class="stat-label">争用字节差约束 <span class="stat-tag">FAIR</span></div>
+          <div class="stat-value dual-diff-value"><span id="dDiffNow">–</span><small> / <span id="dBound">–</span> B</small></div>
+          <div class="dual-diff-bar"><span id="dDiffBar"></span></div>
+          <dl class="dual-metrics">
+            <div><dt>争用中最大字节差</dt><dd id="dMaxDiff">– B</dd></div>
+            <div><dt>争用段数（重新计数）</dt><dd id="dSegCount">–</dd></div>
+            <div><dt>约束判定（≤ Lmax）</dt><dd id="dFairVerdict">–</dd></div>
+            <div><dt>当前备份独占时长</dt><dd id="dExclusive">– s</dd></div>
+          </dl>
+          <div class="stat-sub">Lmax = 样例最大报文线上长度，含 IPv4(20B)+UDP(8B) 头</div>
+        </article>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-head">
+          <h2 class="card-title">各路实测转发速率与争用字节差</h2>
+          <div class="series-legend">
+            <label><i class="dot-line" style="--c:#38bdf8"></i>告警转发 Mbps</label>
+            <label><i class="dot-line" style="--c:#fbbf24"></i>备份转发 Mbps</label>
+            <label><i class="dot-line dash" style="--c:#f87171"></i>段内字节差 B（右轴）</label>
+          </div>
+        </div>
+        <canvas id="dualChart" height="260" aria-label="告警与备份实测转发速率及字节差曲线"></canvas>
+      </div>
+
+      <div class="card dual-seg-card">
+        <h2 class="card-title">争用段明细（每段从 0 累计线上字节；再次争用重新计数）</h2>
+        <div class="table-wrap">
+          <table class="history-table dual-seg-table">
+            <thead>
+              <tr>
+                <th>段#</th><th class="num">开始 t(s)</th><th class="num">结束 t(s)</th><th class="num">时长(s)</th>
+                <th class="num">告警 包 / 线上字节</th><th class="num">备份 包 / 线上字节</th>
+                <th class="num">段内最大字节差</th><th class="num">上界 Lmax</th><th>判定</th>
+              </tr>
+            </thead>
+            <tbody id="dualSegBody">
+              <tr><td colspan="9" class="empty-row">尚无争用段，启动双流样例后在此逐段核对。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="verdict hidden" id="dualVerdictBanner" role="status" aria-live="polite"></div>
+
+      <div class="card topology-card">
+        <h2 class="card-title">双流真实 UDP 路径（同一容器/主机内 loopback，均为本机实发）</h2>
+        <svg class="topo" viewBox="0 0 900 210" role="img" aria-label="告警与备份发送端经各自队列和字节赤字调度共享出口到接收端">
+          <defs>
+            <marker id="arrowCyan" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L8,3 L0,6 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrowAmber" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L8,3 L0,6 z" fill="#fbbf24"/>
+            </marker>
+            <marker id="arrowIndigo" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L8,3 L0,6 z" fill="#818cf8"/>
+            </marker>
+          </defs>
+
+          <g class="topo-node">
+            <rect x="20" y="28" width="200" height="72" rx="12" class="node-box dual-node-alarm"/>
+            <text x="120" y="56" text-anchor="middle" class="node-title">告警发送端（短报文）</text>
+            <text x="120" y="82" text-anchor="middle" class="node-metric" id="topoDualAlarm">速率 – · 队列 –</text>
+          </g>
+          <g class="topo-node">
+            <rect x="20" y="118" width="200" height="72" rx="12" class="node-box dual-node-backup"/>
+            <text x="120" y="146" text-anchor="middle" class="node-title">备份发送端（长报文·持续）</text>
+            <text x="120" y="172" text-anchor="middle" class="node-metric" id="topoDualBackup">速率 – · 队列 –</text>
+          </g>
+
+          <g class="topo-node">
+            <rect x="350" y="52" width="220" height="110" rx="12" class="node-box node-egress"/>
+            <text x="460" y="80" text-anchor="middle" class="node-title">双流出口 DualQueue</text>
+            <text x="460" y="104" text-anchor="middle" class="node-sub">告警 FIFO · 备份 FIFO（满只丢本路）</text>
+            <text x="460" y="126" text-anchor="middle" class="node-sub">每次选包前查队列 · 字节赤字选路</text>
+            <text x="460" y="148" text-anchor="middle" class="node-metric" id="topoDualScheduler">线速 – Mbps · 字节差 –</text>
+          </g>
+
+          <g class="topo-node">
+            <rect x="690" y="72" width="190" height="80" rx="12" class="node-box node-receiver"/>
+            <text x="785" y="102" text-anchor="middle" class="node-title">双流接收端</text>
+            <text x="785" y="128" text-anchor="middle" class="node-metric" id="topoDualRx">实收 告警0 / 备份0</text>
+          </g>
+
+          <line x1="220" y1="64" x2="345" y2="92" class="link link-dual-alarm" marker-end="url(#arrowCyan)"/>
+          <text x="282" y="60" text-anchor="middle" class="link-label">UDP :9201 告警</text>
+          <line x1="220" y1="154" x2="345" y2="124" class="link link-dual-backup" marker-end="url(#arrowAmber)"/>
+          <text x="282" y="172" text-anchor="middle" class="link-label">UDP :9201 备份</text>
+
+          <line x1="570" y1="107" x2="685" y2="112" class="link link-data" marker-end="url(#arrowIndigo)"/>
+          <text x="628" y="96" text-anchor="middle" class="link-label">共用出口线速 UDP :9202</text>
+          <text x="628" y="130" text-anchor="middle" class="link-sub">线上字节含 IPv4+UDP 头</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="stat-grid ecn-only" aria-label="ECN 实时指标">
       <article class="stat-card stat-mark">
         <div class="stat-label">出口标记数 <span class="stat-tag">CE</span></div>
         <div class="stat-value" id="statMarks">–</div>
@@ -140,9 +355,9 @@
       </article>
     </div>
 
-    <div class="card chart-card">
+    <div class="card chart-card ecn-only">
       <div class="card-head">
-        <h2 class="card-title">实时曲线</h2>
+        <h2 class="card-title">ECN 实时曲线</h2>
         <div class="series-legend" id="seriesLegend">
           <label><input type="checkbox" data-series="send_pps" checked><i class="dot-line" style="--c:#38bdf8"></i>实际速率</label>
           <label><input type="checkbox" data-series="target_pps" checked><i class="dot-line dash" style="--c:#818cf8"></i>目标速率</label>
@@ -154,7 +369,7 @@
       <canvas id="chart" height="280" aria-label="速率、队列、标记与丢包时间曲线"></canvas>
     </div>
 
-    <div class="card topology-card">
+    <div class="card topology-card ecn-only">
       <h2 class="card-title">ECN 闭环拓扑（同一容器/主机内的真实 UDP 套接字）</h2>
       <svg class="topo" viewBox="0 0 900 210" role="img" aria-label="发端到出口队列到接收端再回告发端的拓扑">
         <defs>
@@ -211,7 +426,7 @@
       </svg>
     </div>
 
-    <div class="verdict hidden" id="verdictBanner" role="status" aria-live="polite"></div>
+    <div class="verdict hidden ecn-only" id="verdictBanner" role="status" aria-live="polite"></div>
 
     <div class="card history-card">
       <div class="card-head">
@@ -222,9 +437,9 @@
         <table class="history-table">
           <thead>
             <tr>
-              <th>时间</th><th>负载</th><th>ECN</th><th>屏蔽回告</th><th>状态</th>
-              <th class="num">标记</th><th class="num">丢包</th><th class="num">回告</th>
-              <th class="num">初→末速率 pps</th><th>结论</th><th></th>
+              <th>时间</th><th>负载</th><th>类型</th><th>回告/脚本</th><th>状态</th>
+              <th class="num">标记 / 告警丢</th><th class="num">丢包 / 备份丢</th><th class="num">回告 / 争用段</th>
+              <th class="num">速率</th><th>结论</th><th></th>
             </tr>
           </thead>
           <tbody id="historyBody">
@@ -250,9 +465,14 @@
           <li><b>对照实验：</b>页面勾选“屏蔽回告”后用同一负载重跑；或直接选
             “同负载 · 屏蔽回告”样例。命令行自测：<code>bash scripts/run_selftest.sh</code>
             （单元测试 + 畅通/中断/关 ECN 三组真实试跑，报告写入 <code>reports/</code>）。</li>
+          <li><b>双流公平争用（② 号样例组）：</b>告警短报文与备份长报文是两个独立真实 UDP 发送端
+            （端口 9201/9202，同样走 loopback 内核协议栈），各有独立 FIFO 队列与容量，
+            队满只丢本路新包；出口线程每次选包前查看两路队列，按争用段内累计线上字节赤字选包，
+            把字节差约束在最大报文线上长度 Lmax 内。主样例自动演出“争用→告警停发排空→
+            备份独占→恢复争用”，面板显示各路实测转发 Mbps、本路丢包、最长排队与最大字节差。</li>
           <li><b>启动：</b><code>docker compose up --build</code> 后浏览器打开
             <a href="http://localhost:8000/">http://localhost:8000/</a>。
-            UDP 9101/9102/9103 仅在容器内 loopback 使用，无需发布 UDP 端口。</li>
+            UDP 9101/9102/9103（ECN）与 9201/9202（双流）仅在容器内 loopback 使用，无需发布 UDP 端口。</li>
         </ul>
       </div>
     </details>
@@ -266,7 +486,9 @@
 <script>
   window.__BOOTSTRAP__ = {{ {
     'defaults': defaults,
-    'profiles': profiles
+    'profiles': profiles,
+    'dual_defaults': dual_defaults,
+    'dual_profiles': dual_profiles
   } | tojson }};
 </script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>

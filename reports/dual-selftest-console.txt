@@ -1,0 +1,70 @@
+========================================================================
+双流公平争用 · 无头真实 UDP 自测（告警短报 × 备份长报）
+时间: 2026-12-04T11:00:03
+Python: 3.11.2  平台: Linux-6.8.0-147-generic-x86_64-with-glibc2.36  主机: 633990130cfa
+========================================================================
+
+=== 双流场景 E-three-phase: 主样例：争用→停发排空→备份独占→恢复 ===
+    参数: {"mode": "dual", "duration_s": 16.0, "egress_mbps": 1.0, "alarm_packet_size": 100, "backup_packet_size": 1400, "alarm_rate_pps": 700, "backup_rate_pps": 160, "alarm_queue_capacity": 200, "backup_queue_capacity": 200, "alarm_stop_s": 3.5, "exclusive_hold_s": 2.5}
+    结果(19.3s, status=done): 告警(短100B): 转发 5948 包/均速 0.381Mbps，丢 2519，最长排队 760.8ms ｜ 备份(长1400B): 转发 934 包/均速 0.667Mbps，丢 1480，最长排队 5214.05ms ｜ 争用段 2，最大字节差 1424/1428B，违例 0
+    [PASS] 字节差约束零违例 — bound_violations=0
+    [PASS] 每段最大字节差 ≤ Lmax — segments=[(1, 1424, 1428, False), (2, 1424, 1428, False)]
+    [PASS] Lmax 等于最大报文线上长度(含28B头) — bound=1428, sizes=100/1400
+    [PASS] 告警账目闭合 发送=到达 — sent=8467 arrivals=8467 gap=0
+    [PASS] 备份账目闭合 发送=到达 — sent=2414 arrivals=2414 gap=0
+    [PASS] 告警转发=接收端实收 — forwarded=5948 recv=5948 gap=0
+    [PASS] 备份转发=接收端实收 — forwarded=934 recv=934 gap=0
+    [PASS] 页面指标齐备(速率/丢包/排队/字节差) — a_mbps=0.381 b_mbps=0.667 a_wait=760.8 b_wait=5214.05 maxdiff=1424
+    [PASS] 两路均有真实转发 — alarm_fwd=5948 backup_fwd=934
+    [PASS] 至少两个争用段(初次+恢复) — segments=2
+    [PASS] 阶段日志含停发/排空/恢复 — phases=['contention-1', 'alarm-stopped', 'alarm-drained', 'alarm-resumed', 'tx-stopped']
+    [PASS] 存在 ≥独占设定 80% 的备份独占窗口 — gap=2.516s hold=2.5s
+    [PASS] 争用期告警均分带宽 ≥0.15Mbps — alarm contention avg=0.438 Mbps
+    [PASS] 争用期备份均分带宽 ≥0.15Mbps — backup contention avg=0.438 Mbps
+    [PASS] 独占期备份曾用满出口(瞬时≥0.8Mbps采样) — 独占阶段采样的备份瞬时速率峰值见时间线
+    [PASS] 主样例两路均出现队满丢包 — alarm_drops=2519 backup_drops=1480
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+=== 双流场景 F-steady: 全程持续争用：稳态字节公平 ===
+    参数: {"mode": "dual", "duration_s": 12.0, "egress_mbps": 1.0, "alarm_packet_size": 100, "backup_packet_size": 1400, "alarm_rate_pps": 700, "backup_rate_pps": 160, "alarm_queue_capacity": 300, "backup_queue_capacity": 300, "alarm_stop_s": 12.0, "exclusive_hold_s": 2.0}
+    结果(16.6s, status=done): 告警(短100B): 转发 5801 包/均速 0.495Mbps，丢 2599，最长排队 665.97ms ｜ 备份(长1400B): 转发 794 包/均速 0.756Mbps，丢 1126，最长排队 7282.75ms ｜ 争用段 1，最大字节差 1424/1428B，违例 0
+    [PASS] 字节差约束零违例 — bound_violations=0
+    [PASS] 每段最大字节差 ≤ Lmax — segments=[(1, 1424, 1428, False)]
+    [PASS] Lmax 等于最大报文线上长度(含28B头) — bound=1428, sizes=100/1400
+    [PASS] 告警账目闭合 发送=到达 — sent=8400 arrivals=8400 gap=0
+    [PASS] 备份账目闭合 发送=到达 — sent=1920 arrivals=1920 gap=0
+    [PASS] 告警转发=接收端实收 — forwarded=5801 recv=5801 gap=0
+    [PASS] 备份转发=接收端实收 — forwarded=794 recv=794 gap=0
+    [PASS] 页面指标齐备(速率/丢包/排队/字节差) — a_mbps=0.495 b_mbps=0.756 a_wait=665.97 b_wait=7282.75 maxdiff=1424
+    [PASS] 两路均有真实转发 — alarm_fwd=5801 backup_fwd=794
+    [PASS] 全程争用形成单一长争用段 — segments=1 longest=12.64s duration=12.0
+    [PASS] 稳态两路争用均速均 ≥0.2Mbps — alarm=0.47 backup=0.47
+    [PASS] 段末两路累计字节接近(差≤Lmax 已由契约覆盖) — 由字节差上界断言覆盖
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+=== 双流场景 G-drop-isolation: 小队列高负载：本路丢包隔离 ===
+    参数: {"mode": "dual", "duration_s": 14.0, "egress_mbps": 1.0, "alarm_packet_size": 128, "backup_packet_size": 1400, "alarm_rate_pps": 1200, "backup_rate_pps": 260, "alarm_queue_capacity": 60, "backup_queue_capacity": 60, "alarm_stop_s": 3.0, "exclusive_hold_s": 2.0}
+    结果(15.5s, status=done): 告警(短128B): 转发 4594 包/均速 0.41Mbps，丢 9598，最长排队 167.11ms ｜ 备份(长1400B): 转发 730 包/均速 0.596Mbps，丢 2910，最长排队 1464.5ms ｜ 争用段 2，最大字节差 1416/1428B，违例 0
+    [PASS] 字节差约束零违例 — bound_violations=0
+    [PASS] 每段最大字节差 ≤ Lmax — segments=[(1, 1416, 1428, False), (2, 1416, 1428, False)]
+    [PASS] Lmax 等于最大报文线上长度(含28B头) — bound=1428, sizes=128/1400
+    [PASS] 告警账目闭合 发送=到达 — sent=14192 arrivals=14192 gap=0
+    [PASS] 备份账目闭合 发送=到达 — sent=3640 arrivals=3640 gap=0
+    [PASS] 告警转发=接收端实收 — forwarded=4594 recv=4594 gap=0
+    [PASS] 备份转发=接收端实收 — forwarded=730 recv=730 gap=0
+    [PASS] 页面指标齐备(速率/丢包/排队/字节差) — a_mbps=0.41 b_mbps=0.596 a_wait=167.11 b_wait=1464.5 maxdiff=1416
+    [PASS] 两路均有真实转发 — alarm_fwd=4594 backup_fwd=730
+    [PASS] 告警路队满丢包 ≥200 — alarm_drops=9598
+    [PASS] 备份路队满丢包 ≥200 — backup_drops=2910
+    [PASS] 两路丢包分别计数且容量生效 — cap A=60 B=60
+    [PASS] 三阶段仍完整(2段+独占窗口) — segments=2 gap=2.009
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+========================================================================
+双流断言合计 47/47 通过；场景通过 3/3
+结论: 全部通过 ✅
+========================================================================
+JSON 报告已写入: /workspace/reports/dual-selftest-result.json

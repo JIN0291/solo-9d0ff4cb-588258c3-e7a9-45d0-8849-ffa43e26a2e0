@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 交付前自测入口：单元测试 + 真实 UDP 四场景 + （若有 Flask）HTTP 冒烟。
+# 交付前自测入口：单元测试 + 单流 ECN 四场景 + 双流公平三场景 +（若有 Flask）HTTP 冒烟。
 # 在仓库根目录执行：bash scripts/run_selftest.sh
 set -euo pipefail
 
@@ -7,19 +7,25 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-python3}"
 
 echo "############################################################"
-echo "# 1/3 单元测试（队列策略 / 协议 / 真实 ECN 套接字往返）"
+echo "# 1/4 单元测试（队列策略 / 协议 / ECN 套接字 / 双流调度器）"
 echo "############################################################"
 "$PY" -m unittest discover -s tests -p 'test_*.py' -v
 
 echo
 echo "############################################################"
-echo "# 2/3 真实 UDP 无头自测（畅通 / 中断 / 关 ECN / 轻载）"
+echo "# 2/4 单流 ECN 无头自测（畅通 / 中断 / 关 ECN / 轻载）"
 echo "############################################################"
 "$PY" scripts/selftest.py "$@"
 
 echo
 echo "############################################################"
-echo "# 3/3 Flask HTTP 冒烟（需要 Flask；容器镜像内自带）"
+echo "# 3/4 双流公平争用无头自测（三阶段 / 全程争用 / 丢包隔离）"
+echo "############################################################"
+"$PY" scripts/dual_selftest.py "$@"
+
+echo
+echo "############################################################"
+echo "# 4/4 Flask HTTP 冒烟（需要 Flask；容器镜像内自带）"
 echo "############################################################"
 if "$PY" -c "import flask" 2>/dev/null; then
   "$PY" scripts/http_smoke.py
@@ -30,4 +36,4 @@ else
 fi
 
 echo
-echo "全部自测步骤完成。报告见 reports/selftest-result.json"
+echo "全部自测步骤完成。报告见 reports/selftest-result.json 与 reports/dual-selftest-result.json"

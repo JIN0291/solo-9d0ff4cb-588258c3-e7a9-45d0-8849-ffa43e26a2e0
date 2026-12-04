@@ -1,0 +1,33 @@
+[dom] primed a short ECN run before loading the page
+[dom PASS] ECN 样例下拉已填充
+[dom PASS] 双流样例下拉已填充 3+自定义 — options=4
+[dom PASS] 初始双流面板隐藏
+[dom PASS] 初始 ECN 指标已渲染（最近 ECN 轮） — statMarks=91
+[dom PASS] 启动按钮初始可用
+[dom] clicked btnDualStart
+[dom]   t~0.0s badge="① 双流争用 · 进行中" alarmMbps=0.00 bands=1
+[dom PASS] 点击启动后双流面板显示且 body 模式切换
+[dom PASS] 运行中告警速率卡有数值 — 0.00
+[dom PASS] 运行中公平卡上界 Lmax=1428 — 1,428
+[dom PASS] DOM 触发的双流轮次完成 — 20261204-112750-D01 done 
+[dom PASS] 结束后模式仍为 dual
+[dom PASS] 告警最终均速显示 — 0.40
+[dom PASS] 备份最终均速显示 — 0.75
+[dom PASS] 告警队满丢包数显示 — 30
+[dom PASS] 备份队满丢包数显示 — 512
+[dom PASS] 告警最长排队显示 ms — 261.6 ms
+[dom PASS] 备份最长排队显示 ms — 2979.3 ms
+[dom PASS] 最大字节差 ≤ 1428 — 1,424 B
+[dom PASS] 公平判定显示满足 — ✅ 满足（1,424 ≤ 1,428）
+[dom PASS] 争用段表渲染 2 行 — rows=2
+[dom PASS] 阶段轨道含 2 条争用色带 — bands=2
+[dom PASS] 阶段轨道含停发+恢复标记 — stop=1 resume=1
+[dom PASS] 双流结论横幅为 ok — verdict ok
+[dom PASS] ECN 指标块在 dual 模式带 ecn-only 隐藏钩子
+[dom PASS] 拓扑小图实时文本已填充
+[dom PASS] 历史表出现双流行载入按钮
+[dom PASS] 点击历史载入后下拉切到 dual-custom
+[dom PASS] 载入的时长参数回填 7 — 7
+[dom PASS] app.js 含双流启动与渲染
+
+DOM 冒烟 全部通过 ✅

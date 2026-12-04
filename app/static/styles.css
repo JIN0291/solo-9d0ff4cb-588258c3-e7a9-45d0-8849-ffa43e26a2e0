@@ -336,3 +336,144 @@ select.input option { background: var(--card); color: var(--text); }
   .form-grid { grid-template-columns: 1fr; }
   .subtitle { font-size: 11.5px; }
 }
+
+/* ---------------- ② 双流公平争用面板 ---------------- */
+body[data-mode="dual"] .ecn-only { display: none !important; }
+
+#dualPanel { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+#dualPanel[hidden] { display: none; }
+
+.dual-control-card { border-color: rgba(56, 189, 248, 0.35); }
+.dual-control-card .card-title { color: #cdeeff; }
+.btn-dual-primary {
+  background: linear-gradient(135deg, #0891b2, #7c3aed);
+  border-color: transparent;
+  color: #fff;
+  flex: 1 1 auto;
+  min-width: 150px;
+  box-shadow: 0 8px 20px rgba(124, 58, 237, .32);
+}
+.btn-dual-primary:hover:not(:disabled) { background: linear-gradient(135deg, #06b6d4, #8b5cf6); }
+.dual-progress { background: linear-gradient(90deg, #22d3ee, #fbbf24); }
+.dual-rule-note {
+  background: rgba(56, 189, 248, 0.08);
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.dual-phase-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 13px; border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  color: var(--text-dim);
+}
+.dual-phase-badge.phase-contention-1,
+.dual-phase-badge.phase-alarm-resumed {
+  border-color: rgba(56, 189, 248, .55); color: #cdeeff;
+  background: rgba(56, 189, 248, .12);
+}
+.dual-phase-badge.phase-alarm-stopped {
+  border-color: rgba(248, 113, 113, .5); color: #ffd4d4;
+  background: rgba(248, 113, 113, .1);
+}
+.dual-phase-badge.phase-alarm-drained {
+  border-color: rgba(251, 191, 36, .55); color: #ffedc2;
+  background: rgba(251, 191, 36, .12);
+}
+.dual-phase-badge.phase-tx-stopped {
+  border-color: rgba(148, 163, 184, .5); color: var(--text-dim);
+}
+.dual-phase-badge.is-live::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--blue); box-shadow: 0 0 0 0 rgba(56, 189, 248, .6);
+  animation: pulse 1.2s infinite;
+}
+
+/* 阶段时间轴 */
+.phase-track { position: relative; height: 46px; margin: 6px 4px 2px; }
+.phase-track-base {
+  position: absolute; top: 20px; left: 0; right: 0; height: 8px;
+  background: #0d1830; border: 1px solid var(--border); border-radius: 999px;
+}
+.phase-band {
+  position: absolute; top: 15px; height: 18px; border-radius: 6px;
+  border: 1px solid rgba(129, 140, 248, .75);
+  background: linear-gradient(90deg, rgba(56, 189, 248, .55), rgba(129, 140, 248, .7));
+  box-shadow: 0 0 12px rgba(99, 102, 241, .25);
+}
+.phase-marker {
+  position: absolute; top: 8px; width: 2px; height: 32px;
+  transform: translateX(-1px); border-radius: 2px;
+}
+.phase-marker-stop { background: var(--red); box-shadow: 0 0 8px rgba(248, 113, 113, .8); }
+.phase-marker-resume { background: var(--green); box-shadow: 0 0 8px rgba(52, 211, 153, .8); }
+.phase-marker-label {
+  position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; font-family: var(--mono); white-space: nowrap; font-weight: 700;
+}
+.phase-marker-stop .phase-marker-label { color: #fca5a5; }
+.phase-marker-resume .phase-marker-label { color: #6ee7b7; }
+.phase-head {
+  position: absolute; top: 11px; width: 2px; height: 26px;
+  background: rgba(230, 238, 252, .9); border-radius: 2px;
+  box-shadow: 0 0 8px rgba(230, 238, 252, .7);
+}
+.phase-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+.phase-swatch { display: inline-block; width: 16px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.phase-band-contention { background: linear-gradient(90deg, rgba(56,189,248,.7), rgba(129,140,248,.8)); border: 1px solid rgba(129,140,248,.75); }
+.phase-marker-stop-swatch { width: 3px; height: 13px; background: var(--red); border-radius: 2px; }
+.phase-marker-resume-swatch { width: 3px; height: 13px; background: var(--green); border-radius: 2px; }
+.phase-hint-text { color: var(--text-faint); }
+
+/* 双流指标三卡 */
+.dual-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dual-alarm-card { --accent: var(--blue); }
+.dual-backup-card { --accent: var(--amber); }
+.dual-fair-card { --accent: var(--red); }
+.dual-flow-card .stat-value { font-size: 28px; }
+.dual-metrics {
+  margin: 10px 0 0; padding: 0;
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px;
+  font-size: 12.5px;
+}
+.dual-metrics dt { color: var(--text-faint); }
+.dual-metrics dd {
+  margin: 0; font-family: var(--mono); font-weight: 700;
+  color: var(--text); text-align: right; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dual-diff-value { font-size: 26px !important; }
+.dual-diff-bar {
+  height: 8px; background: #0d1830; border: 1px solid var(--border);
+  border-radius: 999px; overflow: hidden; margin: 8px 0 2px;
+}
+.dual-diff-bar span {
+  display: block; height: 100%; width: 0;
+  background: linear-gradient(90deg, var(--green), #a3e635);
+  transition: width .25s linear;
+}
+.dual-diff-bar span.diff-bar-warn { background: linear-gradient(90deg, #fbbf24, #f97316); }
+.dual-diff-bar span.diff-bar-danger { background: linear-gradient(90deg, #f87171, #dc2626); }
+
+.dual-seg-table { min-width: 860px; }
+.dual-seg-table .cell-alarm { color: #7dd3fc; font-weight: 700; }
+.dual-seg-table .cell-backup { color: #fcd34d; font-weight: 700; }
+.dual-badge { background: rgba(56, 189, 248, .16); color: #7dd3fc; }
+.dual-rate-cell { color: var(--text) !important; }
+.dual-rate-cell small { color: var(--text-faint); font-weight: 400; }
+
+.dual-node-alarm { fill: rgba(56, 189, 248, .10); stroke: rgba(56, 189, 248, .55); stroke-width: 1.5; }
+.dual-node-backup { fill: rgba(251, 191, 36, .10); stroke: rgba(251, 191, 36, .55); stroke-width: 1.5; }
+.link-dual-alarm { stroke: var(--blue); stroke-width: 2.2; }
+.link-dual-backup { stroke: var(--amber); stroke-width: 2.2; }
+
+@media (max-width: 1180px) {
+  .dual-stat-grid { grid-template-columns: 1fr 1fr; }
+  .dual-fair-card { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .dual-stat-grid { grid-template-columns: 1fr; }
+  .dual-fair-card { grid-column: auto; }
+  .dual-metrics { font-size: 12px; }
+}

@@ -24,17 +24,25 @@ def main() -> int:
     r = client.get("/")
     assert r.status_code == 200, r.status_code
     assert "UDP ECN 出口试跑台".encode("utf-8") in r.data
-    print("[PASS] GET / 200，页面标题存在")
+    assert "dualPanel".encode("utf-8") in r.data
+    assert "dualProfileSelect".encode("utf-8") in r.data
+    assert "双流公平争用".encode("utf-8") in r.data
+    print("[PASS] GET / 200，ECN 标题与双流面板元素均存在")
 
     r = client.get("/api/health")
     assert r.status_code == 200 and r.get_json()["ok"] is True
     print("[PASS] GET /api/health", r.get_json())
 
     r = client.get("/api/profiles")
-    profiles = r.get_json()["profiles"]
+    payload = r.get_json()
+    profiles = payload["profiles"]
+    dual_profiles = payload.get("dual_profiles", [])
     assert len(profiles) >= 4, len(profiles)
-    print(f"[PASS] GET /api/profiles 加载 {len(profiles)} 个样例: "
+    assert len(dual_profiles) >= 3, dual_profiles
+    print(f"[PASS] GET /api/profiles ECN {len(profiles)} 个: "
           + ", ".join(p["id"] for p in profiles))
+    print(f"[PASS] 双流样例组 {len(dual_profiles)} 个: "
+          + ", ".join(p["id"] for p in dual_profiles))
 
     # 非法参数应 400
     r = client.post("/api/runs", json={"params": {"rate_pps": -5}})
@@ -84,7 +92,55 @@ def main() -> int:
     assert r.status_code == 200 and r.get_json()["blocked"] is False
     print("[PASS] POST /api/runs/gate 切换回告闸门")
 
-    print("\nHTTP 冒烟全部通过 ✅")
+    # ---- 双流公平争用：页面同款 API 启动一轮短三阶段样例 ----
+    dual_params = {
+        "mode": "dual",
+        "duration_s": 7, "egress_mbps": 1.0,
+        "alarm_packet_size": 100, "backup_packet_size": 1400,
+        "alarm_rate_pps": 500, "backup_rate_pps": 140,
+        "alarm_queue_capacity": 120, "backup_queue_capacity": 120,
+        "alarm_stop_s": 2.0, "exclusive_hold_s": 1.2,
+    }
+    r = client.post("/api/runs", json={"params": dual_params})
+    assert r.status_code == 201, (r.status_code, r.data)
+    dual_id = r.get_json()["run_id"]
+    assert r.get_json()["mode"] == "dual"
+    print(f"[PASS] POST /api/runs 启动双流 {dual_id}")
+
+    dual_final = None
+    for _ in range(80):
+        time.sleep(0.5)
+        cur = client.get("/api/runs/current").get_json()["run"]
+        if cur and cur.get("mode") == "dual" and cur["status"] in ("done", "stopped", "error"):
+            dual_final = cur
+            break
+    assert dual_final is not None, "双流轮询超时"
+    assert dual_final["status"] == "done", (dual_final["status"], dual_final.get("error"),
+                                            dual_final.get("errors"))
+    df = dual_final["final"]
+    dq = dual_final["dual"]
+    assert dq["bound_violations"] == 0, dq
+    assert all(s["max_diff"] <= s["bound"] and not s["violated"] for s in dq["segments"]), dq["segments"]
+    assert df["flows"]["alarm"]["forwarded"] > 100, df["flows"]["alarm"]
+    assert df["flows"]["backup"]["forwarded"] > 20, df["flows"]["backup"]
+    assert df["flows"]["alarm"]["max_wait_ms"] is not None
+    assert df["flows"]["backup"]["max_wait_ms"] is not None
+    phases = [e["phase"] for e in df["phase_log"]]
+    assert "alarm-resumed" in phases, phases
+    print("[PASS] 双流试跑完成:", df["summary"])
+    print(f"[PASS] 双流契约：{len(dq['segments'])} 争用段，最大字节差 {dq['max_diff']}/{dq['bound_bytes']}B，"
+          f"违例 0；阶段 {phases}")
+
+    r = client.get(f"/api/runs/{dual_id}")
+    assert r.status_code == 200 and r.get_json()["run"]["mode"] == "dual"
+    print("[PASS] GET /api/runs/<dual_id> 可查双流详情")
+
+    r = client.get("/api/runs/history")
+    modes = [(h["run_id"], h.get("mode")) for h in r.get_json()["history"]]
+    assert any(rid == dual_id and mode == "dual" for rid, mode in modes), modes
+    print(f"[PASS] 历史合并 ECN/双流共 {len(modes)} 条")
+
+    print("\nHTTP 冒烟（ECN + 双流）全部通过 ✅")
     return 0
 
 

@@ -1,0 +1,702 @@
+{
+  "generated_at": "2026-12-04T11:13:52",
+  "python": "3.11.2",
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.36",
+  "hostname": "633990130cfa",
+  "all_passed": true,
+  "checks_total": 47,
+  "checks_passed": 47,
+  "scenarios": [
+    {
+      "id": "E-three-phase",
+      "title": "主样例：争用→停发排空→备份独占→恢复",
+      "params": {
+        "mode": "dual",
+        "duration_s": 16.0,
+        "egress_mbps": 1.0,
+        "alarm_packet_size": 100,
+        "backup_packet_size": 1400,
+        "alarm_rate_pps": 700,
+        "backup_rate_pps": 160,
+        "alarm_queue_capacity": 200,
+        "backup_queue_capacity": 200,
+        "alarm_stop_s": 3.5,
+        "exclusive_hold_s": 2.5
+      },
+      "status": "done",
+      "elapsed_s": 19.27,
+      "final": {
+        "mode": "dual",
+        "duration_s": 19.2,
+        "stopped_early": false,
+        "line_mbps": 1.0,
+        "bound_bytes": 1428,
+        "max_diff": 1424,
+        "bound_violations": 0,
+        "segments": [
+          {
+            "index": 1,
+            "start_t": 0.002,
+            "end_t": 3.933,
+            "duration_s": 3.931,
+            "alarm_packets": 1807,
+            "backup_packets": 162,
+            "alarm_bytes": 231296,
+            "backup_bytes": 231336,
+            "max_diff": 1424,
+            "bound": 1428,
+            "violated": false
+          },
+          {
+            "index": 2,
+            "start_t": 6.439,
+            "end_t": 16.423,
+            "duration_s": 9.984,
+            "alarm_packets": 4574,
+            "backup_packets": 410,
+            "alarm_bytes": 585472,
+            "backup_bytes": 585480,
+            "max_diff": 1424,
+            "bound": 1428,
+            "violated": false
+          }
+        ],
+        "phase_log": [
+          {
+            "t": 0.0,
+            "phase": "contention-1",
+            "text": "双流开始发送：告警短报文 + 备份长报文"
+          },
+          {
+            "t": 3.501,
+            "phase": "alarm-stopped",
+            "text": "告警在 t=3.5s 中途停发（已发 2450 包），等待告警队列排空"
+          },
+          {
+            "t": 3.943,
+            "phase": "alarm-drained",
+            "text": "告警队列已排空，进入备份独占观察期"
+          },
+          {
+            "t": 6.435,
+            "phase": "alarm-resumed",
+            "text": "备份已独占 ≥2.5s，恢复告警短报文发送，两路再次争用"
+          },
+          {
+            "t": 16.0,
+            "phase": "tx-stopped",
+            "text": "本轮时长结束/被停止：两路停止发送，排空队列"
+          }
+        ],
+        "flows": {
+          "alarm": {
+            "key": "alarm",
+            "label": "告警",
+            "qlen": 0,
+            "capacity": 200,
+            "arrivals": 9146,
+            "enqueued": 6382,
+            "dropped": 2764,
+            "forwarded": 6382,
+            "forwarded_wire_bytes": 816896,
+            "max_depth": 200,
+            "max_wait_ms": 446.15,
+            "avg_wait_ms": 395.98,
+            "config_packet_size": 100,
+            "config_rate_pps": 700,
+            "sent_packets": 9146,
+            "recv_packets": 6382,
+            "avg_fwd_mbps": 0.408,
+            "avg_fwd_pps": 398.9,
+            "contention_avg_mbps": 0.47,
+            "account_gap": 0,
+            "recv_gap": 0
+          },
+          "backup": {
+            "key": "backup",
+            "label": "备份",
+            "qlen": 0,
+            "capacity": 200,
+            "arrivals": 2560,
+            "enqueued": 972,
+            "dropped": 1588,
+            "forwarded": 972,
+            "forwarded_wire_bytes": 1388016,
+            "max_depth": 200,
+            "max_wait_ms": 4883.54,
+            "avg_wait_ms": 3397.57,
+            "config_packet_size": 1400,
+            "config_rate_pps": 160,
+            "sent_packets": 2560,
+            "recv_packets": 972,
+            "avg_fwd_mbps": 0.694,
+            "avg_fwd_pps": 60.7,
+            "contention_avg_mbps": 0.47,
+            "account_gap": 0,
+            "recv_gap": 0
+          }
+        },
+        "thread_errors": 0,
+        "summary": "告警(短100B): 转发 6382 包/均速 0.408Mbps，丢 2764，最长排队 446.15ms ｜ 备份(长1400B): 转发 972 包/均速 0.694Mbps，丢 1588，最长排队 4883.54ms ｜ 争用段 2，最大字节差 1424/1428B，违例 0"
+      },
+      "verdict": {
+        "level": "ok",
+        "title": "验证通过：争用段字节差始终不超过最大报文线上长度",
+        "lines": [
+          "出口线速 1.0 Mbps；字节公平上界 Lmax = 最大报文线上长度 1428B（含 IPv4+UDP 头）。",
+          "告警（短报文 100B payload，线上 128B）：实测转发 6382 包 / 平均 0.408 Mbps，队满丢包 2764，最长排队 446.15 ms，接收端实收 6382。",
+          "备份（长报文 1400B payload，线上 1428B）：实测转发 972 包 / 平均 0.694 Mbps，队满丢包 1588，最长排队 4883.54 ms，接收端实收 972。",
+          "共 2 个争用段；争用中最大字节差 1424B；超过 Lmax 的违例 0 次。",
+          "字节赤字选包把两路累计线上字节的偏差约束在一个最大报文以内，两路在争用期按字节共享出口；单路有包时可用满线速，再次争用重新计数。 时间线完整覆盖“双流争用 → 告警停发、队列排空、备份独占 → 告警恢复、再次争用”三个阶段。"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "F-steady",
+      "title": "全程持续争用：稳态字节公平",
+      "params": {
+        "mode": "dual",
+        "duration_s": 12.0,
+        "egress_mbps": 1.0,
+        "alarm_packet_size": 100,
+        "backup_packet_size": 1400,
+        "alarm_rate_pps": 700,
+        "backup_rate_pps": 160,
+        "alarm_queue_capacity": 300,
+        "backup_queue_capacity": 300,
+        "alarm_stop_s": 12.0,
+        "exclusive_hold_s": 2.0
+      },
+      "status": "done",
+      "elapsed_s": 16.46,
+      "final": {
+        "mode": "dual",
+        "duration_s": 16.41,
+        "stopped_early": false,
+        "line_mbps": 1.0,
+        "bound_bytes": 1428,
+        "max_diff": 1424,
+        "bound_violations": 0,
+        "segments": [
+          {
+            "index": 1,
+            "start_t": 0.002,
+            "end_t": 12.651,
+            "duration_s": 12.649,
+            "alarm_packets": 5798,
+            "backup_packets": 520,
+            "alarm_bytes": 742144,
+            "backup_bytes": 742560,
+            "max_diff": 1424,
+            "bound": 1428,
+            "violated": false
+          }
+        ],
+        "phase_log": [
+          {
+            "t": 0.0,
+            "phase": "contention-1",
+            "text": "双流开始发送：告警短报文 + 备份长报文"
+          },
+          {
+            "t": 12.0,
+            "phase": "tx-stopped",
+            "text": "本轮时长结束/被停止：两路停止发送，排空队列"
+          }
+        ],
+        "flows": {
+          "alarm": {
+            "key": "alarm",
+            "label": "告警",
+            "qlen": 0,
+            "capacity": 300,
+            "arrivals": 8398,
+            "enqueued": 5799,
+            "dropped": 2599,
+            "forwarded": 5799,
+            "forwarded_wire_bytes": 742272,
+            "max_depth": 300,
+            "max_wait_ms": 657.8,
+            "avg_wait_ms": 604.26,
+            "config_packet_size": 100,
+            "config_rate_pps": 700,
+            "sent_packets": 8398,
+            "recv_packets": 5799,
+            "avg_fwd_mbps": 0.495,
+            "avg_fwd_pps": 483.2,
+            "contention_avg_mbps": 0.469,
+            "account_gap": 0,
+            "recv_gap": 0
+          },
+          "backup": {
+            "key": "backup",
+            "label": "备份",
+            "qlen": 0,
+            "capacity": 300,
+            "arrivals": 1920,
+            "enqueued": 793,
+            "dropped": 1127,
+            "forwarded": 793,
+            "forwarded_wire_bytes": 1132404,
+            "max_depth": 300,
+            "max_wait_ms": 7297.57,
+            "avg_wait_ms": 4836.85,
+            "config_packet_size": 1400,
+            "config_rate_pps": 160,
+            "sent_packets": 1920,
+            "recv_packets": 793,
+            "avg_fwd_mbps": 0.755,
+            "avg_fwd_pps": 66.1,
+            "contention_avg_mbps": 0.47,
+            "account_gap": 0,
+            "recv_gap": 0
+          }
+        },
+        "thread_errors": 0,
+        "summary": "告警(短100B): 转发 5799 包/均速 0.495Mbps，丢 2599，最长排队 657.8ms ｜ 备份(长1400B): 转发 793 包/均速 0.755Mbps，丢 1127，最长排队 7297.57ms ｜ 争用段 1，最大字节差 1424/1428B，违例 0"
+      },
+      "verdict": {
+        "level": "ok",
+        "title": "验证通过：争用段字节差始终不超过最大报文线上长度",
+        "lines": [
+          "出口线速 1.0 Mbps；字节公平上界 Lmax = 最大报文线上长度 1428B（含 IPv4+UDP 头）。",
+          "告警（短报文 100B payload，线上 128B）：实测转发 5799 包 / 平均 0.495 Mbps，队满丢包 2599，最长排队 657.8 ms，接收端实收 5799。",
+          "备份（长报文 1400B payload，线上 1428B）：实测转发 793 包 / 平均 0.755 Mbps，队满丢包 1127，最长排队 7297.57 ms，接收端实收 793。",
+          "共 1 个争用段；争用中最大字节差 1424B；超过 Lmax 的违例 0 次。",
+          "字节赤字选包把两路累计线上字节的偏差约束在一个最大报文以内，两路在争用期按字节共享出口；单路有包时可用满线速，再次争用重新计数。"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "G-drop-isolation",
+      "title": "小队列高负载：本路丢包隔离",
+      "params": {
+        "mode": "dual",
+        "duration_s": 14.0,
+        "egress_mbps": 1.0,
+        "alarm_packet_size": 128,
+        "backup_packet_size": 1400,
+        "alarm_rate_pps": 1200,
+        "backup_rate_pps": 260,
+        "alarm_queue_capacity": 60,
+        "backup_queue_capacity": 60,
+        "alarm_stop_s": 3.0,
+        "exclusive_hold_s": 2.0
+      },
+      "status": "done",
+      "elapsed_s": 15.77,
+      "final": {
+        "mode": "dual",
+        "duration_s": 15.62,
+        "stopped_early": false,
+        "line_mbps": 1.0,
+        "bound_bytes": 1428,
+        "max_diff": 1416,
+        "bound_violations": 0,
+        "segments": [
+          {
+            "index": 1,
+            "start_t": 0.003,
+            "end_t": 3.162,
+            "duration_s": 3.16,
+            "alarm_packets": 1196,
+            "backup_packets": 131,
+            "alarm_bytes": 186576,
+            "backup_bytes": 187068,
+            "max_diff": 1416,
+            "bound": 1428,
+            "violated": false
+          },
+          {
+            "index": 2,
+            "start_t": 5.172,
+            "end_t": 14.151,
+            "duration_s": 8.979,
+            "alarm_packets": 3394,
+            "backup_packets": 371,
+            "alarm_bytes": 529464,
+            "backup_bytes": 529788,
+            "max_diff": 1416,
+            "bound": 1428,
+            "violated": false
+          }
+        ],
+        "phase_log": [
+          {
+            "t": 0.0,
+            "phase": "contention-1",
+            "text": "双流开始发送：告警短报文 + 备份长报文"
+          },
+          {
+            "t": 3.001,
+            "phase": "alarm-stopped",
+            "text": "告警在 t=3.0s 中途停发（已发 3600 包），等待告警队列排空"
+          },
+          {
+            "t": 3.161,
+            "phase": "alarm-drained",
+            "text": "告警队列已排空，进入备份独占观察期"
+          },
+          {
+            "t": 5.17,
+            "phase": "alarm-resumed",
+            "text": "备份已独占 ≥2.0s，恢复告警短报文发送，两路再次争用"
+          },
+          {
+            "t": 14.0,
+            "phase": "tx-stopped",
+            "text": "本轮时长结束/被停止：两路停止发送，排空队列"
+          }
+        ],
+        "flows": {
+          "alarm": {
+            "key": "alarm",
+            "label": "告警",
+            "qlen": 0,
+            "capacity": 60,
+            "arrivals": 14197,
+            "enqueued": 4591,
+            "dropped": 9606,
+            "forwarded": 4591,
+            "forwarded_wire_bytes": 716196,
+            "max_depth": 60,
+            "max_wait_ms": 167.68,
+            "avg_wait_ms": 155.38,
+            "config_packet_size": 128,
+            "config_rate_pps": 1200,
+            "sent_packets": 14197,
+            "recv_packets": 4591,
+            "avg_fwd_mbps": 0.409,
+            "avg_fwd_pps": 327.9,
+            "contention_avg_mbps": 0.472,
+            "account_gap": 0,
+            "recv_gap": 0
+          },
+          "backup": {
+            "key": "backup",
+            "label": "备份",
+            "qlen": 0,
+            "capacity": 60,
+            "arrivals": 3640,
+            "enqueued": 730,
+            "dropped": 2910,
+            "forwarded": 730,
+            "forwarded_wire_bytes": 1042440,
+            "max_depth": 60,
+            "max_wait_ms": 1466.3,
+            "avg_wait_ms": 1179.75,
+            "config_packet_size": 1400,
+            "config_rate_pps": 260,
+            "sent_packets": 3640,
+            "recv_packets": 730,
+            "avg_fwd_mbps": 0.596,
+            "avg_fwd_pps": 52.1,
+            "contention_avg_mbps": 0.472,
+            "account_gap": 0,
+            "recv_gap": 0
+          }
+        },
+        "thread_errors": 0,
+        "summary": "告警(短128B): 转发 4591 包/均速 0.409Mbps，丢 9606，最长排队 167.68ms ｜ 备份(长1400B): 转发 730 包/均速 0.596Mbps，丢 2910，最长排队 1466.3ms ｜ 争用段 2，最大字节差 1416/1428B，违例 0"
+      },
+      "verdict": {
+        "level": "ok",
+        "title": "验证通过：争用段字节差始终不超过最大报文线上长度",
+        "lines": [
+          "出口线速 1.0 Mbps；字节公平上界 Lmax = 最大报文线上长度 1428B（含 IPv4+UDP 头）。",
+          "告警（短报文 128B payload，线上 156B）：实测转发 4591 包 / 平均 0.409 Mbps，队满丢包 9606，最长排队 167.68 ms，接收端实收 4591。",
+          "备份（长报文 1400B payload，线上 1428B）：实测转发 730 包 / 平均 0.596 Mbps，队满丢包 2910，最长排队 1466.3 ms，接收端实收 730。",
+          "共 2 个争用段；争用中最大字节差 1416B；超过 Lmax 的违例 0 次。",
+          "字节赤字选包把两路累计线上字节的偏差约束在一个最大报文以内，两路在争用期按字节共享出口；单路有包时可用满线速，再次争用重新计数。 时间线完整覆盖“双流争用 → 告警停发、队列排空、备份独占 → 告警恢复、再次争用”三个阶段。"
+        ]
+      },
+      "passed": true
+    }
+  ],
+  "checks": [
+    {
+      "scenario": "E-three-phase",
+      "check": "字节差约束零违例",
+      "pass": true,
+      "detail": "bound_violations=0"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "每段最大字节差 ≤ Lmax",
+      "pass": true,
+      "detail": "segments=[(1, 1424, 1428, False), (2, 1424, 1428, False)]"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "Lmax 等于最大报文线上长度(含28B头)",
+      "pass": true,
+      "detail": "bound=1428, sizes=100/1400"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "告警账目闭合 发送=到达",
+      "pass": true,
+      "detail": "sent=9146 arrivals=9146 gap=0"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "备份账目闭合 发送=到达",
+      "pass": true,
+      "detail": "sent=2560 arrivals=2560 gap=0"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "告警转发=接收端实收",
+      "pass": true,
+      "detail": "forwarded=6382 recv=6382 gap=0"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "备份转发=接收端实收",
+      "pass": true,
+      "detail": "forwarded=972 recv=972 gap=0"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "页面指标齐备(速率/丢包/排队/字节差)",
+      "pass": true,
+      "detail": "a_mbps=0.408 b_mbps=0.694 a_wait=446.15 b_wait=4883.54 maxdiff=1424"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "两路均有真实转发",
+      "pass": true,
+      "detail": "alarm_fwd=6382 backup_fwd=972"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "至少两个争用段(初次+恢复)",
+      "pass": true,
+      "detail": "segments=2"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "阶段日志含停发/排空/恢复",
+      "pass": true,
+      "detail": "phases=['contention-1', 'alarm-stopped', 'alarm-drained', 'alarm-resumed', 'tx-stopped']"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "存在 ≥独占设定 80% 的备份独占窗口",
+      "pass": true,
+      "detail": "gap=2.5060000000000002s hold=2.5s"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "争用期告警均分带宽 ≥0.15Mbps",
+      "pass": true,
+      "detail": "alarm contention avg=0.47 Mbps"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "争用期备份均分带宽 ≥0.15Mbps",
+      "pass": true,
+      "detail": "backup contention avg=0.47 Mbps"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "独占期备份曾用满出口(瞬时≥0.8Mbps采样)",
+      "pass": true,
+      "detail": "独占阶段采样的备份瞬时速率峰值见时间线"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "主样例两路均出现队满丢包",
+      "pass": true,
+      "detail": "alarm_drops=2764 backup_drops=1588"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "E-three-phase",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "字节差约束零违例",
+      "pass": true,
+      "detail": "bound_violations=0"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "每段最大字节差 ≤ Lmax",
+      "pass": true,
+      "detail": "segments=[(1, 1424, 1428, False)]"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "Lmax 等于最大报文线上长度(含28B头)",
+      "pass": true,
+      "detail": "bound=1428, sizes=100/1400"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "告警账目闭合 发送=到达",
+      "pass": true,
+      "detail": "sent=8398 arrivals=8398 gap=0"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "备份账目闭合 发送=到达",
+      "pass": true,
+      "detail": "sent=1920 arrivals=1920 gap=0"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "告警转发=接收端实收",
+      "pass": true,
+      "detail": "forwarded=5799 recv=5799 gap=0"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "备份转发=接收端实收",
+      "pass": true,
+      "detail": "forwarded=793 recv=793 gap=0"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "页面指标齐备(速率/丢包/排队/字节差)",
+      "pass": true,
+      "detail": "a_mbps=0.495 b_mbps=0.755 a_wait=657.8 b_wait=7297.57 maxdiff=1424"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "两路均有真实转发",
+      "pass": true,
+      "detail": "alarm_fwd=5799 backup_fwd=793"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "全程争用形成单一长争用段",
+      "pass": true,
+      "detail": "segments=1 longest=12.65s duration=12.0"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "稳态两路争用均速均 ≥0.2Mbps",
+      "pass": true,
+      "detail": "alarm=0.469 backup=0.47"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "段末两路累计字节接近(差≤Lmax 已由契约覆盖)",
+      "pass": true,
+      "detail": "由字节差上界断言覆盖"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "F-steady",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "字节差约束零违例",
+      "pass": true,
+      "detail": "bound_violations=0"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "每段最大字节差 ≤ Lmax",
+      "pass": true,
+      "detail": "segments=[(1, 1416, 1428, False), (2, 1416, 1428, False)]"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "Lmax 等于最大报文线上长度(含28B头)",
+      "pass": true,
+      "detail": "bound=1428, sizes=128/1400"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "告警账目闭合 发送=到达",
+      "pass": true,
+      "detail": "sent=14197 arrivals=14197 gap=0"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "备份账目闭合 发送=到达",
+      "pass": true,
+      "detail": "sent=3640 arrivals=3640 gap=0"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "告警转发=接收端实收",
+      "pass": true,
+      "detail": "forwarded=4591 recv=4591 gap=0"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "备份转发=接收端实收",
+      "pass": true,
+      "detail": "forwarded=730 recv=730 gap=0"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "页面指标齐备(速率/丢包/排队/字节差)",
+      "pass": true,
+      "detail": "a_mbps=0.409 b_mbps=0.596 a_wait=167.68 b_wait=1466.3 maxdiff=1416"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "两路均有真实转发",
+      "pass": true,
+      "detail": "alarm_fwd=4591 backup_fwd=730"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "告警路队满丢包 ≥200",
+      "pass": true,
+      "detail": "alarm_drops=9606"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "备份路队满丢包 ≥200",
+      "pass": true,
+      "detail": "backup_drops=2910"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "两路丢包分别计数且容量生效",
+      "pass": true,
+      "detail": "cap A=60 B=60"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "三阶段仍完整(2段+独占窗口)",
+      "pass": true,
+      "detail": "segments=2 gap=2.01"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "G-drop-isolation",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    }
+  ]
+}

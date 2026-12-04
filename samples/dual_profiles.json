@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "group": "dual",
+  "description": "双流公平争用样例组：告警流用短报文、备份流用长报文，两路均在本机真实发送 UDP 并共用设定出口线速。每路独立 FIFO 队列、队满只丢本路新包；争用段内按字节赤字选包，保证每转发一包后两路段内累计线上字节差不超过样例最大报文线上长度（含 IPv4+UDP 头 28B）。",
+  "rule_math": {
+    "wire_overhead": 28,
+    "primary": "告警 payload 100B -> 线上 128B；备份 payload 1400B -> 线上 1428B，故 Lmax=1428B。出口 1.0Mbps；告警 700pps  offered≈0.72Mbps，备份 160pps offered≈1.83Mbps，两路在争用期均积压；字节赤字调度使争用期两路按字节近似均分出口（偏差≤1428B）。",
+    "phases": "0~3.5s 双流争用（两路队列逐步积压并出现本路尾丢）；t=3.5s 告警停发，告警队列残余排空后进入备份独占，备份可用满 1Mbps 约 2.5s 以上；随后告警恢复，开启新争用段、字节计数归零，直至 16s 结束。"
+  },
+  "profiles": [
+    {
+      "id": "dual_three_phase",
+      "name": "双流主样例 · 争用→告警停发排空→备份独占→恢复争用",
+      "description": "网管问题的完整脚本：告警短报文(100B)与备份长报文(1400B)在 1Mbps 出口争用；备份全程持续，告警 t=3.5s 中途停发，待告警队列排空且备份独占≥2.5s 后恢复。页面可核对三路阶段、各路实测转发速率、本路队满丢包、最长排队与争用最大字节差（≤1428B）。",
+      "params": {
+        "mode": "dual",
+        "duration_s": 16,
+        "egress_mbps": 1.0,
+        "alarm_packet_size": 100,
+        "backup_packet_size": 1400,
+        "alarm_rate_pps": 700,
+        "backup_rate_pps": 160,
+        "alarm_queue_capacity": 200,
+        "backup_queue_capacity": 200,
+        "alarm_stop_s": 3.5,
+        "exclusive_hold_s": 2.5
+      }
+    },
+    {
+      "id": "dual_steady_contention",
+      "name": "双流对照 · 全程持续争用（稳态字节公平）",
+      "description": "两路全程持续发包、不停发（alarm_stop_s 等于总时长），队列持续积压。用于观察稳态争用：两路实测转发速率按线上字节近似均分 1Mbps，每个争用段最大字节差始终不超过 1428B。",
+      "params": {
+        "mode": "dual",
+        "duration_s": 12,
+        "egress_mbps": 1.0,
+        "alarm_packet_size": 100,
+        "backup_packet_size": 1400,
+        "alarm_rate_pps": 700,
+        "backup_rate_pps": 160,
+        "alarm_queue_capacity": 300,
+        "backup_queue_capacity": 300,
+        "alarm_stop_s": 12,
+        "exclusive_hold_s": 2.0
+      }
+    },
+    {
+      "id": "dual_drop_isolation",
+      "name": "双流高负载 · 小队列队满丢包隔离",
+      "description": "更高发送速率、更小的每路队列（60 包），两路都会多次队满；用于核对“队满只丢本路新包”：告警丢包与备份丢包分别计数、互不影响，账目满足 发送=到达、到达=入队+本路丢弃。",
+      "params": {
+        "mode": "dual",
+        "duration_s": 14,
+        "egress_mbps": 1.0,
+        "alarm_packet_size": 128,
+        "backup_packet_size": 1400,
+        "alarm_rate_pps": 1200,
+        "backup_rate_pps": 260,
+        "alarm_queue_capacity": 60,
+        "backup_queue_capacity": 60,
+        "alarm_stop_s": 3.0,
+        "exclusive_hold_s": 2.0
+      }
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 services:
   # Flask 试跑页 + 同进程内的发端/出口队列/接收端（真实 UDP，loopback）
+  # ECN 单流使用容器内 loopback UDP 9101/9102/9103；
+  # 双流公平争用（告警短报×备份长报）使用容器内 loopback UDP 9201/9202。
+  # 两组 UDP 端口均仅在容器内 loopback 使用，无需发布到宿主机，只发布 TCP 8000。
   ecn-udp-trial:
     build:
       context: .
