@@ -1,0 +1,13 @@
+.git
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.venv
+venv
+data/runs/*.json
+reports/*.json
+reports/*.txt
+reports/*.log
+*.tmp
+.DS_Store

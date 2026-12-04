@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UDP ECN 出口试跑台 · 标记可达性与发端降速验证</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M3 10h13l-3-3 1.4-1.4L20.8 11l-6.4 5.4L13 15l3-3H3z"/></svg>
+    </div>
+    <div>
+      <h1>UDP ECN 出口试跑台</h1>
+      <p class="subtitle">本地实发 UDP · 真实 IP ECN 标记（ECT→CE）· 验证标记能否到达接收端并驱动发端降速</p>
+    </div>
+  </div>
+  <div class="status-pill" id="statusPill" data-status="idle">
+    <span class="status-dot"></span>
+    <span id="statusText">空闲</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ===================== 左：参数与控制 ===================== -->
+  <section class="card control-card" aria-label="试跑控制">
+    <h2 class="card-title">① 负载与队列参数</h2>
+
+    <label class="field">
+      <span class="field-label">样例负载（一键填充）</span>
+      <select id="profileSelect" class="input">
+        {% for p in profiles %}
+        <option value="{{ p.id }}">{{ p.name }}</option>
+        {% endfor %}
+        <option value="custom">自定义 / 手动调整</option>
+      </select>
+      <span class="field-hint" id="profileHint"></span>
+    </label>
+
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">发端速率 <em>pps</em></span>
+        <input class="input" type="number" id="rate_pps" min="1" max="20000" step="1" value="{{ defaults.rate_pps }}">
+      </label>
+      <label class="field">
+        <span class="field-label">包大小 <em>字节/UDP载荷</em></span>
+        <input class="input" type="number" id="packet_size" min="24" max="9000" step="1" value="{{ defaults.packet_size }}">
+      </label>
+      <label class="field">
+        <span class="field-label">试跑时长 <em>秒</em></span>
+        <input class="input" type="number" id="duration_s" min="1" max="300" step="1" value="{{ defaults.duration_s }}">
+      </label>
+      <label class="field">
+        <span class="field-label">出口带宽 <em>Mbps</em></span>
+        <input class="input" type="number" id="egress_mbps" min="0.05" max="1000" step="0.1" value="{{ defaults.egress_mbps }}">
+      </label>
+      <label class="field">
+        <span class="field-label">队列容量 <em>包</em></span>
+        <input class="input" type="number" id="queue_capacity" min="1" max="100000" step="1" value="{{ defaults.queue_capacity }}">
+      </label>
+      <label class="field">
+        <span class="field-label">ECN 标记线 <em>队列长度/包</em></span>
+        <input class="input" type="number" id="mark_threshold" min="1" max="100000" step="1" value="{{ defaults.mark_threshold }}">
+      </label>
+      <label class="field">
+        <span class="field-label">降速乘子 <em>每次CE回告</em></span>
+        <input class="input" type="number" id="decrease_factor" min="0.1" max="0.99" step="0.05" value="{{ defaults.decrease_factor }}">
+      </label>
+      <label class="field">
+        <span class="field-label">控制周期 <em>秒</em></span>
+        <input class="input" type="number" id="control_interval_s" min="0.05" max="5" step="0.05" value="{{ defaults.control_interval_s }}">
+      </label>
+    </div>
+
+    <div class="checkbox-row">
+      <label class="check">
+        <input type="checkbox" id="ecn_enabled" checked>
+        <span>发端支持 ECN（置 ECT(0)，出口可打 CE）</span>
+      </label>
+      <label class="check danger-check">
+        <input type="checkbox" id="block_feedback">
+        <span>本轮屏蔽回告（模拟接收端→发端回告中断）</span>
+      </label>
+    </div>
+
+    <div class="button-row">
+      <button class="btn btn-primary" id="btnStart" type="button">▶ 开始试跑</button>
+      <button class="btn" id="btnRerun" type="button" title="用当前表单中的同一负载参数重新发起一轮">↻ 同负载重跑</button>
+      <button class="btn btn-danger" id="btnStop" type="button" disabled>■ 停止</button>
+    </div>
+
+    <div class="gate-row">
+      <button class="btn btn-warn" id="btnGate" type="button" disabled>屏蔽回告</button>
+      <span class="gate-state" id="gateState">回告闸门：<b class="gate-open">畅通</b></span>
+      <span class="progress-wrap"><span class="progress-bar" id="progressBar"></span></span>
+    </div>
+
+    <p class="note">
+      队列策略：队列长度 ≥ 标记线时，<b>仅</b>把 ECT 包的 ECN 位改写为 CE；
+      队列长度 ≥ 容量时，新到包直接尾丢。发端只按本轮实收的 CE 回告降速，
+      收不到回告则速率不变。建议流程：先跑“拥塞样例·回告畅通”，
+      再勾选“屏蔽回告”点“同负载重跑”做对照。
+    </p>
+  </section>
+
+  <!-- ===================== 右：指标/曲线/拓扑/历史 ===================== -->
+  <section class="dashboard">
+    <div class="stat-grid" aria-label="实时指标">
+      <article class="stat-card stat-mark">
+        <div class="stat-label">出口标记数 <span class="stat-tag">CE</span></div>
+        <div class="stat-value" id="statMarks">–</div>
+        <div class="stat-sub" id="statMarksSub">出口队列累计打标</div>
+      </article>
+      <article class="stat-card stat-drop">
+        <div class="stat-label">丢包数 <span class="stat-tag">tail-drop</span></div>
+        <div class="stat-value" id="statDrops">–</div>
+        <div class="stat-sub" id="statDropsSub">队列满，新到包被丢</div>
+      </article>
+      <article class="stat-card stat-fb">
+        <div class="stat-label">回告次数 <span class="stat-tag">FBK</span></div>
+        <div class="stat-value" id="statFb">–</div>
+        <div class="stat-sub" id="statFbSub">发端回告口实收</div>
+      </article>
+      <article class="stat-card stat-rate">
+        <div class="stat-label">实际发包速率 <span class="stat-tag">pps</span></div>
+        <div class="stat-value" id="statRatePps">–</div>
+        <div class="stat-sub" id="statRateSub">瞬时 0 pps · 0.00 Mbps</div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">接收端实收 / 其中 CE</div>
+        <div class="stat-value"><span id="statRecv">–</span><small> / </small><span id="statRecvCe" class="text-ce">–</span></div>
+        <div class="stat-sub" id="statRecvSub">从实收报文 IP_TOS 读出</div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">队列长度 / 目标速率</div>
+        <div class="stat-value"><span id="statQlen">–</span><small> 包 / </small><span id="statTarget">–</span><small> pps</small></div>
+        <div class="stat-sub" id="statQlenSub">峰值 – · 降速 0 次 · 屏蔽回告 0</div>
+      </article>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-head">
+        <h2 class="card-title">实时曲线</h2>
+        <div class="series-legend" id="seriesLegend">
+          <label><input type="checkbox" data-series="send_pps" checked><i class="dot-line" style="--c:#38bdf8"></i>实际速率</label>
+          <label><input type="checkbox" data-series="target_pps" checked><i class="dot-line dash" style="--c:#818cf8"></i>目标速率</label>
+          <label><input type="checkbox" data-series="qlen" checked><i class="dot-line" style="--c:#fbbf24"></i>队列长度</label>
+          <label><input type="checkbox" data-series="marks"><i class="dot-line" style="--c:#34d399"></i>累计标记</label>
+          <label><input type="checkbox" data-series="drops" checked><i class="dot-line" style="--c:#f87171"></i>累计丢包</label>
+        </div>
+      </div>
+      <canvas id="chart" height="280" aria-label="速率、队列、标记与丢包时间曲线"></canvas>
+    </div>
+
+    <div class="card topology-card">
+      <h2 class="card-title">ECN 闭环拓扑（同一容器/主机内的真实 UDP 套接字）</h2>
+      <svg class="topo" viewBox="0 0 900 210" role="img" aria-label="发端到出口队列到接收端再回告发端的拓扑">
+        <defs>
+          <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L8,3 L0,6 z" fill="#38bdf8"/>
+          </marker>
+          <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L8,3 L0,6 z" fill="#34d399"/>
+          </marker>
+          <marker id="arrowRed" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L8,3 L0,6 z" fill="#f87171"/>
+          </marker>
+        </defs>
+
+        <!-- 发端 -->
+        <g class="topo-node">
+          <rect x="20" y="60" width="190" height="100" rx="12" class="node-box node-sender"/>
+          <text x="115" y="90" text-anchor="middle" class="node-title">发端 Sender</text>
+          <text x="115" y="116" text-anchor="middle" class="node-metric" id="topoSenderRate">速率 – pps</text>
+          <text x="115" y="138" text-anchor="middle" class="node-sub" id="topoSenderReductions">降速 0 次</text>
+        </g>
+
+        <!-- 出口队列 -->
+        <g class="topo-node">
+          <rect x="355" y="40" width="190" height="140" rx="12" class="node-box node-egress"/>
+          <text x="450" y="68" text-anchor="middle" class="node-title">出口队列 Egress</text>
+          <text x="450" y="94" text-anchor="middle" class="node-metric" id="topoQlen">队列 – / –</text>
+          <text x="450" y="118" text-anchor="middle" class="node-metric text-ce" id="topoMarks">CE 标记 0</text>
+          <text x="450" y="142" text-anchor="middle" class="node-metric text-drop" id="topoDrops">尾丢 0</text>
+          <text x="450" y="164" text-anchor="middle" class="node-sub">标记线 20 · 容量 100</text>
+        </g>
+
+        <!-- 接收端 -->
+        <g class="topo-node">
+          <rect x="690" y="60" width="190" height="100" rx="12" class="node-box node-receiver"/>
+          <text x="785" y="90" text-anchor="middle" class="node-title">接收端 Receiver</text>
+          <text x="785" y="116" text-anchor="middle" class="node-metric" id="topoRecv">实收 0 · CE 0</text>
+          <text x="785" y="138" text-anchor="middle" class="node-sub" id="topoFbSent">回告发出 0</text>
+        </g>
+
+        <!-- 数据箭头 发端->出口 -->
+        <line x1="210" y1="100" x2="350" y2="100" class="link link-data" marker-end="url(#arrowBlue)"/>
+        <text x="280" y="88" text-anchor="middle" class="link-label">UDP :9101</text>
+        <text x="280" y="118" text-anchor="middle" class="link-sub">ECT(0)</text>
+
+        <!-- 数据箭头 出口->接收 -->
+        <line x1="545" y1="100" x2="685" y2="100" class="link link-data" marker-end="url(#arrowBlue)"/>
+        <text x="615" y="88" text-anchor="middle" class="link-label">UDP :9102</text>
+        <text x="615" y="118" text-anchor="middle" class="link-sub" id="topoForward">转发 0</text>
+
+        <!-- 回告箭头 接收->发端（下方弧线） -->
+        <path d="M 785 160 C 785 205, 115 205, 115 165" class="link link-fb" id="fbPath" marker-end="url(#arrowGreen)"/>
+        <text x="450" y="200" text-anchor="middle" class="link-label" id="fbPathLabel">回告 UDP :9103（每包一条）· 实收 0</text>
+      </svg>
+    </div>
+
+    <div class="verdict hidden" id="verdictBanner" role="status" aria-live="polite"></div>
+
+    <div class="card history-card">
+      <div class="card-head">
+        <h2 class="card-title">历史试跑（本次服务进程内，结果同时落盘 data/runs/）</h2>
+        <button class="btn btn-mini" id="btnRefreshHistory" type="button">刷新</button>
+      </div>
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>时间</th><th>负载</th><th>ECN</th><th>屏蔽回告</th><th>状态</th>
+              <th class="num">标记</th><th class="num">丢包</th><th class="num">回告</th>
+              <th class="num">初→末速率 pps</th><th>结论</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="11" class="empty-row">暂无记录，点击“开始试跑”生成第一轮结果。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <details class="card explanation">
+      <summary>实现与验证说明（原理 / 端口 / 自测）</summary>
+      <div class="explain-body">
+        <ul>
+          <li><b>真实 UDP：</b>发端、出口队列、接收端、回告监听是同一 Flask 进程内的独立线程，
+            各自持有真实 <code>AF_INET/SOCK_DGRAM</code> 套接字，报文经 loopback 内核协议栈实发。</li>
+          <li><b>真实 ECN 位：</b>发端用 <code>IP_TOS</code> 置 ECT(0)=0x02；出口用
+            <code>sendmsg(IP_TOS)</code> 把越线 ECT 包改写为 CE=0x03；接收端用
+            <code>IP_RECVTOS</code>+<code>recvmsg</code> 读取实收报文的 TOS。已实测四个 ECN 编码双向可达。</li>
+          <li><b>队列策略：</b><code>app/queue.py</code> 的 <code>EgressQueue</code> 实现
+            “到标记线只标 ECT、满容量丢新包”，并按出口带宽对转发做节拍，使队列真实积压。</li>
+          <li><b>降速语义：</b>发端控制环每 0.5s 统计本轮新增 CE 回告，有则乘性降速（默认 ×0.6）；
+            回告被屏蔽时计数不增长，速率严格不变。连续无 CE 才允许缓慢恢复，恢复上限为初值。</li>
+          <li><b>对照实验：</b>页面勾选“屏蔽回告”后用同一负载重跑；或直接选
+            “同负载 · 屏蔽回告”样例。命令行自测：<code>bash scripts/run_selftest.sh</code>
+            （单元测试 + 畅通/中断/关 ECN 三组真实试跑，报告写入 <code>reports/</code>）。</li>
+          <li><b>启动：</b><code>docker compose up --build</code> 后浏览器打开
+            <a href="http://localhost:8000/">http://localhost:8000/</a>。
+            UDP 9101/9102/9103 仅在容器内 loopback 使用，无需发布 UDP 端口。</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>ECN UDP 出口试跑台 · Flask + 原生 JS/CSS · 所有计数来自本机真实报文与队列事件</span>
+</footer>
+
+<script>
+  window.__BOOTSTRAP__ = {{ {
+    'defaults': defaults,
+    'profiles': profiles
+  } | tojson }};
+</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

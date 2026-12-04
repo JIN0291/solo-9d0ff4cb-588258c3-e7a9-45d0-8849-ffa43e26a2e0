@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "description": "ECN UDP 出口试跑的样例负载。congested/blocked/no_ecn 使用同一组拥塞参数，便于做“回告畅通 vs 中断”“ECN 开 vs 关”的对照。",
+  "congestion_math": {
+    "congested": "发端 300 pps × (1000B payload + 28B IP/UDP 头) ≈ 2.47 Mbps；出口带宽 1 Mbps ⇒ 服务能力约 121 pps，入超约 179 pps；队列 100 包、标记线 20 包，约 0.11s 到标记线、约 0.56s 堆满。"
+  },
+  "profiles": [
+    {
+      "id": "congested",
+      "name": "拥塞样例 · 回告畅通（主验证）",
+      "description": "300pps×1000B 压过 1Mbps 出口；ECN 开启，回告畅通。预期：出口打 CE 标记 → 接收端读到 CE 并持续回告 → 发端按回告多次降速，队列随后回落。",
+      "params": {
+        "rate_pps": 300,
+        "packet_size": 1000,
+        "duration_s": 12,
+        "egress_mbps": 1.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": true,
+        "block_feedback": false,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      }
+    },
+    {
+      "id": "blocked",
+      "name": "同负载 · 屏蔽回告（中断对照）",
+      "description": "与拥塞样例完全相同的负载与队列参数，但在接收端→发端回告路径上屏蔽全部回告。预期：发端收不到任何回告、不降速，实际速率维持初值，队列持续堆满并持续丢包。",
+      "params": {
+        "rate_pps": 300,
+        "packet_size": 1000,
+        "duration_s": 12,
+        "egress_mbps": 1.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": true,
+        "block_feedback": true,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      }
+    },
+    {
+      "id": "no_ecn",
+      "name": "拥塞样例 · 关闭 ECN（只丢不标）",
+      "description": "同样的拥塞负载，但发端不置 ECT（TOS ECN=00）。预期：队列越过标记线也不打标，接收端看不到 CE；队列满后新包被尾丢。",
+      "params": {
+        "rate_pps": 300,
+        "packet_size": 1000,
+        "duration_s": 10,
+        "egress_mbps": 1.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": false,
+        "block_feedback": false,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      }
+    },
+    {
+      "id": "light",
+      "name": "轻载对照 · 不触标记线",
+      "description": "40pps×512B ≈ 0.17Mbps，低于 2Mbps 出口，队列基本为空；预期：无标记、无丢包，回告全部为 Not-ECT。",
+      "params": {
+        "rate_pps": 40,
+        "packet_size": 512,
+        "duration_s": 8,
+        "egress_mbps": 2.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": true,
+        "block_feedback": false,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      }
+    }
+  ]
+}

@@ -1,0 +1,415 @@
+{
+  "generated_at": "2026-12-04T06:58:00",
+  "python": "3.11.2",
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.36",
+  "hostname": "160743955fe7",
+  "all_passed": true,
+  "checks_total": 33,
+  "checks_passed": 33,
+  "scenarios": [
+    {
+      "id": "A-open",
+      "title": "拥塞负载 + 回告畅通（ECN 闭环应降速）",
+      "params": {
+        "rate_pps": 300,
+        "packet_size": 1000,
+        "duration_s": 8,
+        "egress_mbps": 1.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": true,
+        "block_feedback": false,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      },
+      "status": "done",
+      "elapsed_s": 8.71,
+      "metrics": {
+        "sent": 439,
+        "recv": 418,
+        "recv_ce": 286,
+        "fb_sent": 418,
+        "fb_blocked": 0,
+        "fb_received": 418,
+        "fb_ce": 286,
+        "reductions": 6,
+        "recoveries": 4,
+        "tail_send_pps": 20.0,
+        "avg_send_pps": 54.9,
+        "target_pps_final": 23.6,
+        "initial_pps": 300.0,
+        "slowdown_ratio": 0.933,
+        "thread_errors": 0,
+        "marks": 286,
+        "drops": 21,
+        "qmax": 100,
+        "qlen_end": 0
+      },
+      "verdict": {
+        "level": "ok",
+        "title": "验证通过：ECN 标记端到端到达，发端已按回告降速",
+        "lines": [
+          "出口标记 CE：286 个；队列尾丢：21 个；接收端实收 CE：286 个。",
+          "回告：接收端发出 418，发端实收 418（其中 CE 回告 286），被屏蔽 0。",
+          "发端速率：初值 300 pps → 末段约 20 pps（变化 93.3%），累计降速 6 次。",
+          "出口在标记线处把 ECT 包改写为 CE，CE 随真实 UDP 报文到达接收端，接收端持续回告，发端仅凭本轮回告多次降速，闭环成立。"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "B-blocked",
+      "title": "同一拥塞负载 + 屏蔽回告（对照：不应降速）",
+      "params": {
+        "rate_pps": 300,
+        "packet_size": 1000,
+        "duration_s": 8,
+        "egress_mbps": 1.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": true,
+        "block_feedback": true,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      },
+      "status": "done",
+      "elapsed_s": 10.0,
+      "metrics": {
+        "sent": 2389,
+        "recv": 1053,
+        "recv_ce": 1019,
+        "fb_sent": 0,
+        "fb_blocked": 1053,
+        "fb_received": 0,
+        "fb_ce": 0,
+        "reductions": 0,
+        "recoveries": 0,
+        "tail_send_pps": 299.8,
+        "avg_send_pps": 298.6,
+        "target_pps_final": 300.0,
+        "initial_pps": 300.0,
+        "slowdown_ratio": 0.001,
+        "thread_errors": 0,
+        "marks": 1019,
+        "drops": 1336,
+        "qmax": 100,
+        "qlen_end": 0
+      },
+      "verdict": {
+        "level": "warn",
+        "title": "回告中断：标记无法驱动发端降速",
+        "lines": [
+          "出口标记 CE：1019 个；队列尾丢：1336 个；接收端实收 CE：1019 个。",
+          "回告：接收端发出 0，发端实收 0（其中 CE 回告 0），被屏蔽 1053。",
+          "发端速率：初值 300 pps → 末段约 300 pps（变化 0.1%），累计降速 0 次。",
+          "回告路径被屏蔽，发端本轮未收到任何回告，速率维持初值；这正是“屏蔽回告重跑”的对照结果——ECN 标记即使到达接收端，没有回告闭环也无法让发端降速。"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "C-no-ecn",
+      "title": "拥塞负载 + 关闭 ECN（只丢不标）",
+      "params": {
+        "rate_pps": 300,
+        "packet_size": 1000,
+        "duration_s": 6,
+        "egress_mbps": 1.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": false,
+        "block_feedback": false,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      },
+      "status": "done",
+      "elapsed_s": 7.59,
+      "metrics": {
+        "sent": 1578,
+        "recv": 731,
+        "recv_ce": 0,
+        "fb_sent": 731,
+        "fb_blocked": 0,
+        "fb_received": 731,
+        "fb_ce": 0,
+        "reductions": 0,
+        "recoveries": 0,
+        "tail_send_pps": 299.8,
+        "avg_send_pps": 263.0,
+        "target_pps_final": 300.0,
+        "initial_pps": 300.0,
+        "slowdown_ratio": 0.001,
+        "thread_errors": 0,
+        "marks": 0,
+        "drops": 847,
+        "qmax": 100,
+        "qlen_end": 0
+      },
+      "verdict": {
+        "level": "info",
+        "title": "ECN 关闭对照：出口不会给非 ECT 包打标",
+        "lines": [
+          "出口标记 CE：0 个；队列尾丢：847 个；接收端实收 CE：0 个。",
+          "回告：接收端发出 731，发端实收 731（其中 CE 回告 0），被屏蔽 0。",
+          "发端速率：初值 300 pps → 末段约 300 pps（变化 0.1%），累计降速 0 次。",
+          "发端未置 ECT，按队列策略即使越过标记线也不打 CE；队列满后出现尾丢，符合预期。"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "D-light",
+      "title": "轻载对照（不触标记线）",
+      "params": {
+        "rate_pps": 40,
+        "packet_size": 512,
+        "duration_s": 5,
+        "egress_mbps": 2.0,
+        "queue_capacity": 100,
+        "mark_threshold": 20,
+        "ecn_enabled": true,
+        "block_feedback": false,
+        "control_interval_s": 0.5,
+        "decrease_factor": 0.6,
+        "recovery_factor": 1.12
+      },
+      "status": "done",
+      "elapsed_s": 5.64,
+      "metrics": {
+        "sent": 200,
+        "recv": 200,
+        "recv_ce": 0,
+        "fb_sent": 200,
+        "fb_blocked": 0,
+        "fb_received": 200,
+        "fb_ce": 0,
+        "reductions": 0,
+        "recoveries": 0,
+        "tail_send_pps": 40.0,
+        "avg_send_pps": 40.0,
+        "target_pps_final": 40.0,
+        "initial_pps": 40.0,
+        "slowdown_ratio": 0.0,
+        "thread_errors": 0,
+        "marks": 0,
+        "drops": 0,
+        "qmax": 2,
+        "qlen_end": 0
+      },
+      "verdict": {
+        "level": "info",
+        "title": "本次负载未触发队列标记线",
+        "lines": [
+          "出口标记 CE：0 个；队列尾丢：0 个；接收端实收 CE：0 个。",
+          "回告：接收端发出 200，发端实收 200（其中 CE 回告 0），被屏蔽 0。",
+          "发端速率：初值 40 pps → 末段约 40 pps（变化 0.0%），累计降速 0 次。",
+          "队列峰值未达到标记线（或负载低于出口带宽）；请选用“拥塞样例”。"
+        ]
+      },
+      "passed": true
+    }
+  ],
+  "checks": [
+    {
+      "scenario": "A-open",
+      "check": "出口产生 CE 标记",
+      "pass": true,
+      "detail": "marks=286（期望 ≥20）"
+    },
+    {
+      "scenario": "A-open",
+      "check": "标记到达接收端(recv_ce)",
+      "pass": true,
+      "detail": "recv_ce=286（期望 ≥20）"
+    },
+    {
+      "scenario": "A-open",
+      "check": "回告畅通(发端实收)",
+      "pass": true,
+      "detail": "fb_received=418（期望 ≥100）"
+    },
+    {
+      "scenario": "A-open",
+      "check": "CE 回告到达发端",
+      "pass": true,
+      "detail": "fb_ce=286（期望 ≥10）"
+    },
+    {
+      "scenario": "A-open",
+      "check": "发端发生降速",
+      "pass": true,
+      "detail": "reductions=6"
+    },
+    {
+      "scenario": "A-open",
+      "check": "末段速率明显低于初值(≥15%)",
+      "pass": true,
+      "detail": "slowdown=0.933, tail=20.0, initial=300.0"
+    },
+    {
+      "scenario": "A-open",
+      "check": "拥塞期出现尾丢(可选但预期)",
+      "pass": true,
+      "detail": "drops=21"
+    },
+    {
+      "scenario": "A-open",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "A-open",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "屏蔽后发端 0 回告",
+      "pass": true,
+      "detail": "fb_received=0（必须为 0）"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "接收端确有回告尝试被闸门丢弃",
+      "pass": true,
+      "detail": "fb_blocked=1053（期望 ≥100）"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "发端 0 次降速",
+      "pass": true,
+      "detail": "reductions=0"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "控制目标速率始终维持初值",
+      "pass": true,
+      "detail": "target_final=300.0 vs initial=300.0"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "全程实际平均速率维持初值 ≥85%",
+      "pass": true,
+      "detail": "avg_send_pps=298.6 vs initial=300.0"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "末段中位数速率降幅 <20%（抗调度抖动）",
+      "pass": true,
+      "detail": "slowdown=0.001, tail_median=299.8"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "出口仍在打标",
+      "pass": true,
+      "detail": "marks=1019"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "持续拥塞导致大量丢包",
+      "pass": true,
+      "detail": "drops=1336（期望 ≥100）"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "接收端仍读到 CE（标记本身不受回告影响）",
+      "pass": true,
+      "detail": "recv_ce=1019"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "B-blocked",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "关闭 ECN 后出口 0 标记",
+      "pass": true,
+      "detail": "marks=0（必须为 0）"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "接收端 0 个 CE",
+      "pass": true,
+      "detail": "recv_ce=0"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "非 ECT 拥塞仍尾丢",
+      "pass": true,
+      "detail": "drops=847（期望 ≥50）"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "未标记报文仍正常回告",
+      "pass": true,
+      "detail": "fb_received=731"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "TOS 分布中 CE 桶为 0",
+      "pass": true,
+      "detail": "tos_dist={0: 731, 1: 0, 2: 0, 3: 0}"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "C-no-ecn",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    },
+    {
+      "scenario": "D-light",
+      "check": "轻载不触发标记",
+      "pass": true,
+      "detail": "marks=0"
+    },
+    {
+      "scenario": "D-light",
+      "check": "轻载不丢包",
+      "pass": true,
+      "detail": "drops=0"
+    },
+    {
+      "scenario": "D-light",
+      "check": "报文大部分到达接收端",
+      "pass": true,
+      "detail": "recv=200"
+    },
+    {
+      "scenario": "D-light",
+      "check": "回告正常",
+      "pass": true,
+      "detail": "fb_received=200"
+    },
+    {
+      "scenario": "D-light",
+      "check": "no-thread-errors",
+      "pass": true,
+      "detail": "thread_errors=0, run.errors=[]"
+    },
+    {
+      "scenario": "D-light",
+      "check": "status-done",
+      "pass": true,
+      "detail": "status=done"
+    }
+  ]
+}

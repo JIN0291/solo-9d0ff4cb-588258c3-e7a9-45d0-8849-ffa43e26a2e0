@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# 运行期产物（保留 reports/ 下的自测报告与控制台记录作为交付证据）
+data/runs/*.json
+reports/runs-selftest/
+reports/runs-*/
+
+# 系统/编辑器
+.DS_Store
+*.swp

@@ -1,0 +1,103 @@
+############################################################
+# 1/3 单元测试（队列策略 / 协议 / 真实 ECN 套接字往返）
+############################################################
+test_ecn_bits_survive_loopback_and_ce_rewrite (test_protocol_ecn.EcnSocketWireTests.test_ecn_bits_survive_loopback_and_ce_rewrite) ... ok
+test_bad_magic_rejected (test_protocol_ecn.ProtocolTests.test_bad_magic_rejected) ... ok
+test_data_min_size_clamped (test_protocol_ecn.ProtocolTests.test_data_min_size_clamped) ... ok
+test_data_roundtrip (test_protocol_ecn.ProtocolTests.test_data_roundtrip) ... ok
+test_feedback_roundtrip (test_protocol_ecn.ProtocolTests.test_feedback_roundtrip) ... ok
+test_at_mark_line_ecs_ect0_and_ect1_marked_ce (test_queue.EgressQueuePolicyTests.test_at_mark_line_ecs_ect0_and_ect1_marked_ce) ... ok
+test_below_mark_line_no_mark (test_queue.EgressQueuePolicyTests.test_below_mark_line_no_mark) ... ok
+test_full_queue_drops_new_arrival (test_queue.EgressQueuePolicyTests.test_full_queue_drops_new_arrival) ... ok
+test_invalid_config_rejected (test_queue.EgressQueuePolicyTests.test_invalid_config_rejected) ... ok
+test_non_ect_never_marked_even_above_line (test_queue.EgressQueuePolicyTests.test_non_ect_never_marked_even_above_line) ... ok
+test_pop_and_forward_counters (test_queue.EgressQueuePolicyTests.test_pop_and_forward_counters) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.052s
+
+OK
+
+############################################################
+# 2/3 真实 UDP 无头自测（畅通 / 中断 / 关 ECN / 轻载）
+############################################################
+========================================================================
+ECN UDP 出口试跑 · 无头自测
+时间: 2026-12-04T06:57:29
+Python: 3.11.2  平台: Linux-6.8.0-147-generic-x86_64-with-glibc2.36
+主机名: 160743955fe7
+========================================================================
+
+=== 场景 A-open: 拥塞负载 + 回告畅通（ECN 闭环应降速） ===
+    参数: {"rate_pps": 300, "packet_size": 1000, "duration_s": 8, "egress_mbps": 1.0, "queue_capacity": 100, "mark_threshold": 20, "ecn_enabled": true, "block_feedback": false, "control_interval_s": 0.5, "decrease_factor": 0.6, "recovery_factor": 1.12}
+    结果(8.7s, status=done): 标记=286 丢包=21 收包=418 CE=286 回告实收=418(CE 286, 发 418, 屏蔽 0) 速率 300.0->20.0 pps 降幅=0.933 降速次数=6
+    [PASS] 出口产生 CE 标记 — marks=286（期望 ≥20）
+    [PASS] 标记到达接收端(recv_ce) — recv_ce=286（期望 ≥20）
+    [PASS] 回告畅通(发端实收) — fb_received=418（期望 ≥100）
+    [PASS] CE 回告到达发端 — fb_ce=286（期望 ≥10）
+    [PASS] 发端发生降速 — reductions=6
+    [PASS] 末段速率明显低于初值(≥15%) — slowdown=0.933, tail=20.0, initial=300.0
+    [PASS] 拥塞期出现尾丢(可选但预期) — drops=21
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+=== 场景 B-blocked: 同一拥塞负载 + 屏蔽回告（对照：不应降速） ===
+    参数: {"rate_pps": 300, "packet_size": 1000, "duration_s": 8, "egress_mbps": 1.0, "queue_capacity": 100, "mark_threshold": 20, "ecn_enabled": true, "block_feedback": true, "control_interval_s": 0.5, "decrease_factor": 0.6, "recovery_factor": 1.12}
+    结果(10.0s, status=done): 标记=1019 丢包=1336 收包=1053 CE=1019 回告实收=0(CE 0, 发 0, 屏蔽 1053) 速率 300.0->299.8 pps 降幅=0.001 降速次数=0
+    [PASS] 屏蔽后发端 0 回告 — fb_received=0（必须为 0）
+    [PASS] 接收端确有回告尝试被闸门丢弃 — fb_blocked=1053（期望 ≥100）
+    [PASS] 发端 0 次降速 — reductions=0
+    [PASS] 控制目标速率始终维持初值 — target_final=300.0 vs initial=300.0
+    [PASS] 全程实际平均速率维持初值 ≥85% — avg_send_pps=298.6 vs initial=300.0
+    [PASS] 末段中位数速率降幅 <20%（抗调度抖动） — slowdown=0.001, tail_median=299.8
+    [PASS] 出口仍在打标 — marks=1019
+    [PASS] 持续拥塞导致大量丢包 — drops=1336（期望 ≥100）
+    [PASS] 接收端仍读到 CE（标记本身不受回告影响） — recv_ce=1019
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+=== 场景 C-no-ecn: 拥塞负载 + 关闭 ECN（只丢不标） ===
+    参数: {"rate_pps": 300, "packet_size": 1000, "duration_s": 6, "egress_mbps": 1.0, "queue_capacity": 100, "mark_threshold": 20, "ecn_enabled": false, "block_feedback": false, "control_interval_s": 0.5, "decrease_factor": 0.6, "recovery_factor": 1.12}
+    结果(7.6s, status=done): 标记=0 丢包=847 收包=731 CE=0 回告实收=731(CE 0, 发 731, 屏蔽 0) 速率 300.0->299.8 pps 降幅=0.001 降速次数=0
+    [PASS] 关闭 ECN 后出口 0 标记 — marks=0（必须为 0）
+    [PASS] 接收端 0 个 CE — recv_ce=0
+    [PASS] 非 ECT 拥塞仍尾丢 — drops=847（期望 ≥50）
+    [PASS] 未标记报文仍正常回告 — fb_received=731
+    [PASS] TOS 分布中 CE 桶为 0 — tos_dist={0: 731, 1: 0, 2: 0, 3: 0}
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+=== 场景 D-light: 轻载对照（不触标记线） ===
+    参数: {"rate_pps": 40, "packet_size": 512, "duration_s": 5, "egress_mbps": 2.0, "queue_capacity": 100, "mark_threshold": 20, "ecn_enabled": true, "block_feedback": false, "control_interval_s": 0.5, "decrease_factor": 0.6, "recovery_factor": 1.12}
+    结果(5.6s, status=done): 标记=0 丢包=0 收包=200 CE=0 回告实收=200(CE 0, 发 200, 屏蔽 0) 速率 40.0->40.0 pps 降幅=0.0 降速次数=0
+    [PASS] 轻载不触发标记 — marks=0
+    [PASS] 轻载不丢包 — drops=0
+    [PASS] 报文大部分到达接收端 — recv=200
+    [PASS] 回告正常 — fb_received=200
+    [PASS] no-thread-errors — thread_errors=0, run.errors=[]
+    [PASS] status-done — status=done
+
+========================================================================
+断言合计 33/33 通过；场景通过 4/4
+结论: 全部通过 ✅
+========================================================================
+JSON 报告已写入: /workspace/reports/selftest-result.json
+
+############################################################
+# 3/3 Flask HTTP 冒烟（需要 Flask；容器镜像内自带）
+############################################################
+2026-12-04 06:58:01,587 INFO ecn-server | started run 20261204-065801-01 params={'block_feedback': False, 'duration_s': 5, 'ecn_enabled': True, 'egress_mbps': 1.0, 'mark_threshold': 15, 'packet_size': 1000, 'queue_capacity': 80, 'rate_pps': 260}
+2026-12-04 06:58:07,191 INFO ecn-runner | run 20261204-065801-01 finished: 标记 250 / 丢包 7 / 回告实收 342（CE 250）/ 末段速率 24pps（初值 260）/ 降速 5 次
+[PASS] GET / 200，页面标题存在
+[PASS] GET /api/health {'ok': True, 'service': 'ecn-udp-trial', 'version': '1.0.0'}
+[PASS] GET /api/profiles 加载 4 个样例: congested, blocked, no_ecn, light
+[PASS] 非法参数返回 400: 参数 rate_pps 必须在 [1, 20000] 之间，收到 -5
+[PASS] POST /api/runs 启动 20261204-065801-01
+[PASS] 试跑完成: 标记 250 / 丢包 7 / 回告实收 342（CE 250）/ 末段速率 24pps（初值 260）/ 降速 5 次
+[PASS] GET /api/runs/<id> 可查详情
+[PASS] GET /api/runs/history 含本轮（共 1 条）
+[PASS] POST /api/runs/gate 切换回告闸门
+
+HTTP 冒烟全部通过 ✅
+
+全部自测步骤完成。报告见 reports/selftest-result.json

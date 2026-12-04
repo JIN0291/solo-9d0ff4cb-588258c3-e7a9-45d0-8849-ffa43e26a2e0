@@ -1,0 +1,32 @@
+services:
+  # Flask 试跑页 + 同进程内的发端/出口队列/接收端（真实 UDP，loopback）
+  ecn-udp-trial:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ecn-udp-trial:latest
+    container_name: ecn-udp-trial
+    ports:
+      - "8000:8000"
+    environment:
+      - WEB_HOST=0.0.0.0
+      - WEB_PORT=8000
+      - ECN_DATA_DIR=/app/data/runs
+    volumes:
+      # 试跑 JSON 结果落盘到宿主机，便于交付核对
+      - ./data:/app/data
+      - ./reports:/app/reports
+    restart: unless-stopped
+
+  # 可选：容器内跑无头自测（畅通 / 中断 / 关 ECN 三组真实试跑 + 单元测试）
+  # 用法：docker compose run --rm selftest
+  selftest:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ecn-udp-trial:latest
+    profiles: ["selftest"]
+    command: ["bash", "scripts/run_selftest.sh"]
+    volumes:
+      - ./reports:/app/reports
+      - ./data:/app/data
